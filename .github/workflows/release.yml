@@ -36,7 +36,7 @@ jobs:
       - name: Prepare downloadable standalone file
         run: |
           mkdir -p release
-          cp dist/index.html "release/スタレゾ_ギルドスタジオ.html"
+          cp dist/index.html "release/star-resonance-guild-studio.html"
 
       - name: Publish GitHub Release
         uses: softprops/action-gh-release@v2
@@ -44,9 +44,15 @@ jobs:
           tag_name: ${{ inputs.tag_name || github.ref_name }}
           name: "スタレゾ ギルドスタジオ ${{ inputs.tag_name || github.ref_name }}"
           body: |
-            ## ダウンロードしてすぐ使えます（完全ローカル完結）
-            1. 下の Assets から **`スタレゾ_ギルドスタジオ.html`** をダウンロードしてください。
-            2. ダウンロードしたファイルを**ダブルクリック**するだけで、お使いのブラウザ（Edge / Chrome / Safari 等）でそのまま起動します。
-            3. インストール・サーバー・アカウント登録は一切不要です。スクリーンショットも外部へ送信されません。
+            ## スマホ・PCどちらもすぐ使えます（完全端末内処理）
+
+            ### 🌐 ブラウザから今すぐ使う（スマホ / PC おすすめ）
+            - https://asuka-angelica.github.io/star-resonance-guild-studio/
+            - URLを開くだけで iPhone / Android / PC から即利用できます（スクショは外部サーバーへ一切送信されません）。
+
+            ### 💻 ダウンロードしてローカル完結で使う（PC向け）
+            1. 下の **Assets** から **`star-resonance-guild-studio.html`** をダウンロードしてください。
+            2. ダウンロードしたファイルを**ダブルクリック**するだけで、お使いのブラウザ（Edge / Chrome / Safari / Firefox）でそのまま起動します。
+            3. インストール・サーバー・アカウント登録は一切不要です。
           files: |
-            release/スタレゾ_ギルドスタジオ.html
+            release/star-resonance-guild-studio.html
