@@ -1,0 +1,1119 @@
+import React, { useRef, useState } from 'react';
+import {
+  Award,
+  ChevronDown,
+  ChevronsDown,
+  ChevronsUp,
+  ChevronUp,
+  ClipboardList,
+  Eye,
+  EyeOff,
+  ImagePlus,
+  Layers,
+  Lock,
+  Palette,
+  Trash2,
+  Type,
+  Unlock,
+  Upload,
+} from 'lucide-react';
+import { useEditorStore } from '../store/useEditorStore';
+import { optimizeUploadedImageFile } from '../storage/projectDb';
+import { createBaseText } from '../constants/templates';
+import { TEXT_STYLE_PRESETS } from '../constants/textPresets';
+import { BADGE_PRESETS } from '../constants/badges';
+import { GuildInfoForm } from './GuildInfoForm';
+import { EffectOverlayType, OverlayType, WatermarkStyle } from '../types/editor';
+
+export type LeftTabId = 'photo' | 'text' | 'guild' | 'badge' | 'bg' | 'layers';
+
+interface LeftToolRailProps {
+  activeTab: LeftTabId;
+  onChangeTab: (tab: LeftTabId) => void;
+}
+
+const BG_PALETTES = [
+  { name: 'スタレゾ星空', from: '#091128', to: '#1b3b6f', angle: 135 },
+  { name: 'ディープサイバー', from: '#0f172a', to: '#3b0764', angle: 145 },
+  { name: 'サンセット情熱', from: '#1e1b4b', to: '#be185d', angle: 130 },
+  { name: 'ふんわりパステル', from: '#fff7ed', to: '#e0f2fe', angle: 125 },
+  { name: 'さわやか青空', from: '#0284c7', to: '#38bdf8', angle: 160 },
+  { name: 'ダークモノトーン', from: '#090d16', to: '#1e293b', angle: 180 },
+];
+
+export const LeftToolRail: React.FC<LeftToolRailProps> = ({ activeTab, onChangeTab }) => {
+  const {
+    project,
+    assets,
+    selectedId,
+    selectElement,
+    addElement,
+    updateElement,
+    deleteElement,
+    moveLayer,
+    toggleLock,
+    toggleVisible,
+    updateBackground,
+    registerAsset,
+  } = useEditorStore();
+
+  const photoInputRef = useRef<HTMLInputElement>(null);
+  const bgPhotoInputRef = useRef<HTMLInputElement>(null);
+  const [uploadMode, setUploadMode] = useState<'frame' | 'full'>('frame');
+
+  if (!project) return null;
+
+  const tabs: { id: LeftTabId; label: string; icon: React.ReactNode }[] = [
+    { id: 'photo', label: 'スクショ', icon: <ImagePlus className="h-5 w-5" /> },
+    { id: 'text', label: '文字', icon: <Type className="h-5 w-5" /> },
+    { id: 'guild', label: '募集要項', icon: <ClipboardList className="h-5 w-5" /> },
+    { id: 'badge', label: 'バッジ', icon: <Award className="h-5 w-5" /> },
+    { id: 'bg', label: '背景', icon: <Palette className="h-5 w-5" /> },
+    { id: 'layers', label: '重なり順', icon: <Layers className="h-5 w-5" /> },
+  ];
+
+  const handlePhotoUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    e.target.value = '';
+    if (!file) return;
+    const optimized = await optimizeUploadedImageFile(file);
+    const assetId = await registerAsset(optimized);
+
+    if (uploadMode === 'full') {
+      updateBackground({ type: 'image', imageAssetId: assetId }, true);
+      return;
+    }
+
+    // 空の画像枠があればそこへ差し込み
+    const emptySlot = project.elements.find((el) => el.type === 'image' && !el.assetId);
+    if (emptySlot) {
+      updateElement(emptySlot.id, { assetId }, true);
+      selectElement(emptySlot.id);
+      return;
+    }
+
+    const w = Math.round(project.width * 0.46);
+    const h = Math.round(w * 0.62);
+    addElement({
+      id: `img_${Math.random().toString(36).slice(2, 9)}`,
+      type: 'image',
+      label: '追加スクショ',
+      x: Math.round((project.width - w) / 2),
+      y: Math.round((project.height - h) / 2),
+      width: w,
+      height: h,
+      rotation: 0,
+      opacity: 1,
+      visible: true,
+      locked: false,
+      assetId,
+      frameStyle: 'rounded',
+      borderRadius: 16,
+      borderColor: '#ffffff',
+      borderWidth: 4,
+      shadowEnabled: true,
+      cropX: 0,
+      cropY: 0,
+      cropZoom: 1,
+      brightness: 100,
+      contrast: 100,
+      blur: 0,
+    });
+  };
+
+  const handleBgPhotoUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    e.target.value = '';
+    if (!file) return;
+    const optimized = await optimizeUploadedImageFile(file);
+    const assetId = await registerAsset(optimized);
+    updateBackground(
+      {
+        type: 'image',
+        imageAssetId: assetId,
+        overlayType:
+          project.background.overlayType === 'none'
+            ? 'gradient-bottom'
+            : project.background.overlayType,
+        overlayOpacity:
+          project.background.overlayOpacity === 0 ? 0.5 : project.background.overlayOpacity,
+      },
+      true
+    );
+  };
+
+  const addQuickText = (kind: 'heading' | 'vertical' | 'body' | 'banner') => {
+    const cx = Math.round(project.width / 2);
+    const cy = Math.round(project.height / 2);
+    if (kind === 'heading') {
+      addElement(
+        createBaseText({
+          label: '大見出し',
+          text: 'ギルドメンバー募集中！',
+          x: Math.max(40, cx - 440),
+          y: Math.max(40, cy - 80),
+          width: 880,
+          height: 140,
+          fontFamily: 'Dela Gothic One',
+          fontSize: 72,
+          fontWeight: 400,
+          fillMode: 'gradient',
+          gradientFrom: '#ffffff',
+          gradientTo: '#7dd3fc',
+          innerStrokeEnabled: true,
+          innerStrokeColor: '#0f172a',
+          innerStrokeWidth: 10,
+        })
+      );
+    } else if (kind === 'vertical') {
+      addElement(
+        createBaseText({
+          label: '縦書きキャッチ',
+          text: '星と共鳴する仲間へ。',
+          x: Math.max(40, project.width - 200),
+          y: 120,
+          width: 110,
+          height: 520,
+          writingMode: 'vertical',
+          fontFamily: 'Shippori Mincho',
+          fontSize: 44,
+          fontWeight: 700,
+          color: '#ffffff',
+          innerStrokeEnabled: true,
+          innerStrokeColor: '#0f172a',
+          innerStrokeWidth: 5,
+          letterSpacing: 8,
+        })
+      );
+    } else if (kind === 'banner') {
+      addElement(
+        createBaseText({
+          label: '帯付き見出し',
+          text: '初心者さん・体験入団も大歓迎！',
+          x: Math.max(40, cx - 360),
+          y: Math.max(40, cy - 45),
+          width: 720,
+          height: 90,
+          fontFamily: 'M PLUS Rounded 1c',
+          fontSize: 38,
+          fontWeight: 700,
+          color: '#ffffff',
+          innerStrokeEnabled: false,
+          plateEnabled: true,
+          plateColor: '#0f172a',
+          plateOpacity: 0.84,
+          plateBorderColor: '#38bdf8',
+          plateBorderWidth: 3,
+          plateRadius: 16,
+        })
+      );
+    } else {
+      addElement(
+        createBaseText({
+          label: '本文テキスト',
+          text: 'ここに自由なメッセージを入力できます',
+          x: Math.max(40, cx - 340),
+          y: Math.max(40, cy - 45),
+          width: 680,
+          height: 90,
+          fontFamily: 'Zen Kaku Gothic New',
+          fontSize: 34,
+          fontWeight: 700,
+          innerStrokeEnabled: true,
+          innerStrokeColor: '#0f172a',
+          innerStrokeWidth: 4,
+        })
+      );
+    }
+  };
+
+  const assetEntries = Object.entries(assets);
+
+  return (
+    <aside className="flex h-full shrink-0 border-r border-slate-200 bg-white">
+      {/* アイコン＋日本語ラベルの左レール */}
+      <nav className="flex w-[72px] shrink-0 flex-col items-center gap-1 border-r border-slate-200 bg-slate-50 py-2">
+        {tabs.map((tab) => {
+          const isActive = activeTab === tab.id;
+          return (
+            <button
+              key={tab.id}
+              onClick={() => onChangeTab(tab.id)}
+              className={`flex w-[60px] flex-col items-center gap-1 rounded-xl px-1 py-2.5 text-[11px] font-bold transition ${
+                isActive
+                  ? 'bg-blue-600 text-white shadow-xs'
+                  : 'text-slate-600 hover:bg-slate-200/70 hover:text-slate-900'
+              }`}
+            >
+              {tab.icon}
+              <span>{tab.label}</span>
+            </button>
+          );
+        })}
+      </nav>
+
+      {/* タブ詳細パネル */}
+      <div className="w-[270px] overflow-y-auto p-3.5 lg:w-[290px]">
+        {activeTab === 'photo' && (
+          <div className="space-y-4">
+            <div>
+              <h3 className="text-sm font-extrabold text-slate-900">スクショを追加する</h3>
+              <p className="mt-0.5 text-xs text-slate-500">
+                PCやスマホからスクショを選べます。キャンバスに直接ドラッグ＆ドロップしても追加できます。
+              </p>
+            </div>
+
+            <div className="space-y-2">
+              <button
+                onClick={() => {
+                  setUploadMode('frame');
+                  photoInputRef.current?.click();
+                }}
+                className="flex w-full items-center justify-center gap-2 rounded-xl bg-blue-600 px-3 py-3 text-sm font-extrabold text-white shadow-xs hover:bg-blue-700"
+              >
+                <Upload className="h-4 w-4" />
+                写真枠としてスクショを追加
+              </button>
+
+              <button
+                onClick={() => {
+                  setUploadMode('full');
+                  photoInputRef.current?.click();
+                }}
+                className="flex w-full items-center justify-center gap-2 rounded-xl border border-slate-300 bg-white px-3 py-2.5 text-xs font-bold text-slate-700 hover:bg-slate-50"
+              >
+                <ImagePlus className="h-4 w-4 text-blue-600" />
+                背景全面にスクショを敷く
+              </button>
+            </div>
+
+            <input
+              ref={photoInputRef}
+              type="file"
+              accept="image/*"
+              onChange={handlePhotoUpload}
+              className="hidden"
+            />
+
+            {/* プロジェクト内のスクショ枠ショートカット */}
+            {project.elements.some((e) => e.type === 'image') && (
+              <div className="space-y-2 border-t border-slate-200 pt-3">
+                <p className="text-xs font-extrabold text-slate-700">配置中のスクショ枠</p>
+                {project.elements
+                  .filter((e) => e.type === 'image')
+                  .map((slot) => (
+                    <button
+                      key={slot.id}
+                      onClick={() => selectElement(slot.id)}
+                      className={`flex w-full items-center justify-between rounded-lg border px-3 py-2 text-left text-xs font-bold transition ${
+                        selectedId === slot.id
+                          ? 'border-blue-500 bg-blue-50 text-blue-700'
+                          : 'border-slate-200 bg-white text-slate-700 hover:bg-slate-50'
+                      }`}
+                    >
+                      <span className="truncate">{slot.label}</span>
+                      <span
+                        className={`rounded px-1.5 py-0.5 text-[10px] ${
+                          slot.assetId
+                            ? 'bg-emerald-100 text-emerald-700'
+                            : 'bg-amber-100 text-amber-700'
+                        }`}
+                      >
+                        {slot.assetId ? '設定済' : '未設定'}
+                      </span>
+                    </button>
+                  ))}
+              </div>
+            )}
+
+            {/* アップロード済み画像ライブラリ */}
+            {assetEntries.length > 0 && (
+              <div className="space-y-2 border-t border-slate-200 pt-3">
+                <p className="text-xs font-extrabold text-slate-700">
+                  読み込み済みスクショ（クリックで追加）
+                </p>
+                <div className="grid grid-cols-2 gap-2">
+                  {assetEntries.map(([assetId, url]) => (
+                    <button
+                      key={assetId}
+                      onClick={() => {
+                        const sel = project.elements.find((e) => e.id === selectedId);
+                        if (sel && sel.type === 'image') {
+                          updateElement(sel.id, { assetId }, true);
+                        } else {
+                          const w = Math.round(project.width * 0.42);
+                          const h = Math.round(w * 0.6);
+                          addElement({
+                            id: `img_${Math.random().toString(36).slice(2, 9)}`,
+                            type: 'image',
+                            label: 'スクショ',
+                            x: Math.round((project.width - w) / 2),
+                            y: Math.round((project.height - h) / 2),
+                            width: w,
+                            height: h,
+                            rotation: 0,
+                            opacity: 1,
+                            visible: true,
+                            locked: false,
+                            assetId,
+                            frameStyle: 'rounded',
+                            borderRadius: 14,
+                            borderColor: '#ffffff',
+                            borderWidth: 4,
+                            shadowEnabled: true,
+                            cropX: 0,
+                            cropY: 0,
+                            cropZoom: 1,
+                            brightness: 100,
+                            contrast: 100,
+                            blur: 0,
+                          });
+                        }
+                      }}
+                      className="overflow-hidden rounded-lg border border-slate-200 bg-slate-900 hover:ring-2 hover:ring-blue-500"
+                    >
+                      <img src={url} alt="読み込み済み" className="aspect-video w-full object-cover" />
+                    </button>
+                  ))}
+                </div>
+              </div>
+            )}
+          </div>
+        )}
+
+        {activeTab === 'text' && (
+          <div className="space-y-4">
+            <div>
+              <h3 className="text-sm font-extrabold text-slate-900">文字を追加する</h3>
+              <p className="mt-0.5 text-xs text-slate-500">
+                追加したあと、右側のパネルで16種類のデザインフォントやフチ・光を自由に変えられます。
+              </p>
+            </div>
+
+            <div className="grid gap-2">
+              <button
+                onClick={() => addQuickText('heading')}
+                className="rounded-xl border-2 border-slate-200 bg-white px-3 py-3 text-left transition hover:border-blue-500 hover:bg-blue-50/40"
+              >
+                <div className="text-base font-black text-slate-900">＋ 大見出しを追加</div>
+                <div className="text-[11px] text-slate-500">ギルド名や「メンバー募集！」に</div>
+              </button>
+
+              <button
+                onClick={() => addQuickText('vertical')}
+                className="rounded-xl border-2 border-slate-200 bg-white px-3 py-2.5 text-left transition hover:border-blue-500 hover:bg-blue-50/40"
+              >
+                <div className="text-sm font-extrabold text-slate-900">＋ 縦書きキャッチを追加</div>
+                <div className="text-[11px] text-slate-500">映画ポスター風のおしゃれな縦文字</div>
+              </button>
+
+              <button
+                onClick={() => addQuickText('banner')}
+                className="rounded-xl border-2 border-slate-200 bg-white px-3 py-2.5 text-left transition hover:border-blue-500 hover:bg-blue-50/40"
+              >
+                <div className="text-sm font-extrabold text-slate-900">＋ 帯付き見出しを追加</div>
+                <div className="text-[11px] text-slate-500">写真の上でもクッキリ読める背景帯付き</div>
+              </button>
+
+              <button
+                onClick={() => addQuickText('body')}
+                className="rounded-xl border-2 border-slate-200 bg-white px-3 py-2.5 text-left transition hover:border-blue-500 hover:bg-blue-50/40"
+              >
+                <div className="text-sm font-bold text-slate-900">＋ 自由テキストを追加</div>
+                <div className="text-[11px] text-slate-500">ひとこと・連絡先・説明文に</div>
+              </button>
+            </div>
+
+            <div className="space-y-2 border-t border-slate-200 pt-3">
+              <p className="text-xs font-extrabold text-slate-700">
+                デザイン済みスタイルから追加
+              </p>
+              <div className="grid grid-cols-2 gap-2">
+                {TEXT_STYLE_PRESETS.map((preset) => (
+                  <button
+                    key={preset.id}
+                    onClick={() => {
+                      addElement(
+                        createBaseText({
+                          label: preset.name,
+                          text: preset.name,
+                          x: Math.round(project.width / 2 - 300),
+                          y: Math.round(project.height / 2 - 55),
+                          width: 600,
+                          height: 110,
+                          fontSize: 56,
+                          ...preset.patch,
+                        })
+                      );
+                    }}
+                    style={{ backgroundColor: preset.previewBg }}
+                    className="rounded-lg border border-slate-300 px-2 py-2.5 text-center text-xs font-extrabold text-white shadow-xs transition hover:scale-[1.02]"
+                  >
+                    <span
+                      className={
+                        preset.previewBg === '#f1f5f9' ||
+                        preset.previewBg === '#fff7ed' ||
+                        preset.previewBg === '#cbd5e1'
+                          ? 'text-slate-800'
+                          : 'text-white'
+                      }
+                    >
+                      {preset.name}
+                    </span>
+                  </button>
+                ))}
+              </div>
+            </div>
+          </div>
+        )}
+
+        {activeTab === 'guild' && <GuildInfoForm />}
+
+        {activeTab === 'badge' && (
+          <div className="space-y-4">
+            <div>
+              <h3 className="text-sm font-extrabold text-slate-900">スタンプ・バッジを追加</h3>
+              <p className="mt-0.5 text-xs text-slate-500">
+                タップするだけで追加。色や文字はあとから自由に変更できます。
+              </p>
+            </div>
+
+            <div className="space-y-2">
+              <p className="text-xs font-extrabold text-slate-700">ギルド募集向けバッジ</p>
+              <div className="flex flex-wrap gap-2">
+                {BADGE_PRESETS.filter((bp) => bp.category !== 'ss-event').map((bp) => (
+                  <button
+                    key={bp.text}
+                    onClick={() =>
+                      addElement({
+                        id: `bdg_${Math.random().toString(36).slice(2, 9)}`,
+                        type: 'badge',
+                        label: bp.text,
+                        x: Math.round(project.width / 2 - 160),
+                        y: Math.round(project.height / 2 - 35),
+                        width: 320,
+                        height: 68,
+                        rotation: 0,
+                        opacity: 1,
+                        visible: true,
+                        locked: false,
+                        text: bp.text,
+                        shape: bp.shape,
+                        bgColor: bp.bgColor,
+                        textColor: bp.textColor,
+                        borderColor: bp.borderColor,
+                        borderWidth: 2,
+                        fontFamily: 'M PLUS Rounded 1c',
+                        fontSize: 28,
+                      })
+                    }
+                    style={{ backgroundColor: bp.bgColor, color: bp.textColor }}
+                    className="rounded-full px-3 py-1.5 text-xs font-extrabold shadow-xs transition hover:scale-105"
+                  >
+                    ＋ {bp.text}
+                  </button>
+                ))}
+              </div>
+            </div>
+
+            <div className="space-y-2 border-t border-slate-200 pt-3">
+              <p className="text-xs font-extrabold text-pink-700">📸 SS集会・撮影会向けバッジ</p>
+              <div className="flex flex-wrap gap-2">
+                {BADGE_PRESETS.filter((bp) => bp.category === 'ss-event').map((bp) => (
+                  <button
+                    key={bp.text}
+                    onClick={() =>
+                      addElement({
+                        id: `bdg_${Math.random().toString(36).slice(2, 9)}`,
+                        type: 'badge',
+                        label: bp.text,
+                        x: Math.round(project.width / 2 - 160),
+                        y: Math.round(project.height / 2 - 35),
+                        width: 320,
+                        height: 68,
+                        rotation: 0,
+                        opacity: 1,
+                        visible: true,
+                        locked: false,
+                        text: bp.text,
+                        shape: bp.shape,
+                        bgColor: bp.bgColor,
+                        textColor: bp.textColor,
+                        borderColor: bp.borderColor,
+                        borderWidth: 2,
+                        fontFamily: 'M PLUS Rounded 1c',
+                        fontSize: 28,
+                      })
+                    }
+                    style={{ backgroundColor: bp.bgColor, color: bp.textColor }}
+                    className="rounded-full px-3 py-1.5 text-xs font-extrabold shadow-xs transition hover:scale-105"
+                  >
+                    ＋ {bp.text}
+                  </button>
+                ))}
+              </div>
+            </div>
+
+            <div className="space-y-2 border-t border-slate-200 pt-3">
+              <p className="text-xs font-extrabold text-slate-700">装飾パーツ・枠線</p>
+              <div className="grid grid-cols-2 gap-2">
+                <button
+                  onClick={() =>
+                    addElement({
+                      id: `shp_${Math.random().toString(36).slice(2, 9)}`,
+                      type: 'shape',
+                      label: '星飾りライン',
+                      x: Math.round(project.width * 0.2),
+                      y: Math.round(project.height * 0.5),
+                      width: Math.round(project.width * 0.6),
+                      height: 40,
+                      rotation: 0,
+                      opacity: 1,
+                      visible: true,
+                      locked: false,
+                      shapeKind: 'star-divider',
+                      fillColor: '#fde68a',
+                      fillOpacity: 1,
+                      strokeColor: '#7dd3fc',
+                      strokeWidth: 2,
+                      borderRadius: 0,
+                    })
+                  }
+                  className="rounded-lg border border-slate-300 bg-white px-2.5 py-2 text-xs font-bold text-slate-700 hover:bg-slate-50"
+                >
+                  ✦ 星飾りライン
+                </button>
+                <button
+                  onClick={() =>
+                    addElement({
+                      id: `shp_${Math.random().toString(36).slice(2, 9)}`,
+                      type: 'shape',
+                      label: 'RPG外枠',
+                      x: 40,
+                      y: 40,
+                      width: project.width - 80,
+                      height: project.height - 80,
+                      rotation: 0,
+                      opacity: 0.85,
+                      visible: true,
+                      locked: false,
+                      shapeKind: 'corner-frame',
+                      fillColor: '#ffffff',
+                      fillOpacity: 0,
+                      strokeColor: '#7dd3fc',
+                      strokeWidth: 3,
+                      borderRadius: 0,
+                    })
+                  }
+                  className="rounded-lg border border-slate-300 bg-white px-2.5 py-2 text-xs font-bold text-slate-700 hover:bg-slate-50"
+                >
+                  ⛶ RPG外枠
+                </button>
+                <button
+                  onClick={() =>
+                    addElement({
+                      id: `shp_${Math.random().toString(36).slice(2, 9)}`,
+                      type: 'shape',
+                      label: '半透明パネル',
+                      x: Math.round(project.width * 0.25),
+                      y: Math.round(project.height * 0.35),
+                      width: Math.round(project.width * 0.5),
+                      height: 220,
+                      rotation: 0,
+                      opacity: 1,
+                      visible: true,
+                      locked: false,
+                      shapeKind: 'rect',
+                      fillColor: '#0f172a',
+                      fillOpacity: 0.65,
+                      strokeColor: '#38bdf8',
+                      strokeWidth: 2,
+                      borderRadius: 18,
+                    })
+                  }
+                  className="rounded-lg border border-slate-300 bg-white px-2.5 py-2 text-xs font-bold text-slate-700 hover:bg-slate-50"
+                >
+                  ▭ 半透明パネル
+                </button>
+                <button
+                  onClick={() =>
+                    addElement({
+                      id: `shp_${Math.random().toString(36).slice(2, 9)}`,
+                      type: 'shape',
+                      label: '区切り線',
+                      x: Math.round(project.width * 0.2),
+                      y: Math.round(project.height * 0.5),
+                      width: Math.round(project.width * 0.6),
+                      height: 20,
+                      rotation: 0,
+                      opacity: 1,
+                      visible: true,
+                      locked: false,
+                      shapeKind: 'line',
+                      fillColor: '#ffffff',
+                      fillOpacity: 0,
+                      strokeColor: '#ffffff',
+                      strokeWidth: 3,
+                      borderRadius: 0,
+                    })
+                  }
+                  className="rounded-lg border border-slate-300 bg-white px-2.5 py-2 text-xs font-bold text-slate-700 hover:bg-slate-50"
+                >
+                  ─ 区切り線
+                </button>
+              </div>
+            </div>
+          </div>
+        )}
+
+        {activeTab === 'bg' && (
+          <div className="space-y-4">
+            <h3 className="text-sm font-extrabold text-slate-900">背景と暗幕（文字の見やすさ）</h3>
+
+            <div className="grid grid-cols-3 gap-1.5 rounded-xl bg-slate-100 p-1">
+              {(
+                [
+                  { id: 'gradient', label: 'グラデ' },
+                  { id: 'solid', label: '単色' },
+                  { id: 'image', label: 'スクショ' },
+                ] as const
+              ).map((t) => (
+                <button
+                  key={t.id}
+                  onClick={() => updateBackground({ type: t.id })}
+                  className={`rounded-lg py-1.5 text-xs font-bold ${
+                    project.background.type === t.id
+                      ? 'bg-white text-blue-700 shadow-xs'
+                      : 'text-slate-600'
+                  }`}
+                >
+                  {t.label}
+                </button>
+              ))}
+            </div>
+
+            {project.background.type === 'gradient' && (
+              <div className="space-y-3">
+                <p className="text-xs font-bold text-slate-600">おすすめ配色</p>
+                <div className="grid grid-cols-2 gap-2">
+                  {BG_PALETTES.map((pal) => (
+                    <button
+                      key={pal.name}
+                      onClick={() =>
+                        updateBackground({
+                          type: 'gradient',
+                          gradientFrom: pal.from,
+                          gradientTo: pal.to,
+                          gradientAngle: pal.angle,
+                        })
+                      }
+                      style={{
+                        background: `linear-gradient(${pal.angle}deg, ${pal.from}, ${pal.to})`,
+                      }}
+                      className="rounded-lg border border-slate-300 px-2 py-2.5 text-[11px] font-extrabold text-white shadow-xs"
+                    >
+                      <span className="rounded bg-black/45 px-1.5 py-0.5">{pal.name}</span>
+                    </button>
+                  ))}
+                </div>
+                <div className="grid grid-cols-2 gap-2">
+                  <label className="text-xs font-bold text-slate-700">
+                    色1
+                    <input
+                      type="color"
+                      value={project.background.gradientFrom}
+                      onChange={(e) => updateBackground({ gradientFrom: e.target.value }, false)}
+                      className="mt-1 h-8 w-full cursor-pointer rounded border border-slate-300"
+                    />
+                  </label>
+                  <label className="text-xs font-bold text-slate-700">
+                    色2
+                    <input
+                      type="color"
+                      value={project.background.gradientTo}
+                      onChange={(e) => updateBackground({ gradientTo: e.target.value }, false)}
+                      className="mt-1 h-8 w-full cursor-pointer rounded border border-slate-300"
+                    />
+                  </label>
+                </div>
+              </div>
+            )}
+
+            {project.background.type === 'solid' && (
+              <label className="block text-xs font-bold text-slate-700">
+                背景の色
+                <input
+                  type="color"
+                  value={project.background.color}
+                  onChange={(e) => updateBackground({ color: e.target.value }, false)}
+                  className="mt-1 h-10 w-full cursor-pointer rounded-lg border border-slate-300"
+                />
+              </label>
+            )}
+
+            {project.background.type === 'image' && (
+              <div className="space-y-3">
+                <button
+                  onClick={() => bgPhotoInputRef.current?.click()}
+                  className="flex w-full items-center justify-center gap-1.5 rounded-xl bg-blue-600 px-3 py-2.5 text-xs font-bold text-white hover:bg-blue-700"
+                >
+                  <Upload className="h-4 w-4" />
+                  背景用のスクショを選ぶ
+                </button>
+                <input
+                  ref={bgPhotoInputRef}
+                  type="file"
+                  accept="image/*"
+                  onChange={handleBgPhotoUpload}
+                  className="hidden"
+                />
+                <SliderRow
+                  label="背景のぼかし"
+                  value={project.background.imageBlur}
+                  min={0}
+                  max={20}
+                  unit="px"
+                  onChange={(v) => updateBackground({ imageBlur: v }, false)}
+                />
+                <SliderRow
+                  label="背景の明るさ"
+                  value={project.background.imageBrightness}
+                  min={40}
+                  max={140}
+                  unit="%"
+                  onChange={(v) => updateBackground({ imageBrightness: v }, false)}
+                />
+              </div>
+            )}
+
+            {/* 雰囲気エフェクト重ね掛け（雪・星屑・花びら） */}
+            <div className="space-y-2 border-t border-slate-200 pt-3">
+              <p className="text-xs font-extrabold text-slate-800">
+                雰囲気エフェクト（全面に重ね掛け）
+              </p>
+              <div className="grid grid-cols-2 gap-1.5">
+                {(
+                  [
+                    { id: 'none', label: 'なし' },
+                    { id: 'snow', label: '❄ ふんわり雪' },
+                    { id: 'sparkles', label: '✨ 星屑キラキラ' },
+                    { id: 'petals', label: '🌸 桜・花びら' },
+                  ] as { id: EffectOverlayType; label: string }[]
+                ).map((ef) => (
+                  <button
+                    key={ef.id}
+                    onClick={() => updateBackground({ effectOverlay: ef.id }, true)}
+                    className={`rounded-lg border px-2 py-2 text-xs font-bold transition ${
+                      (project.background.effectOverlay ?? 'none') === ef.id
+                        ? 'border-blue-600 bg-blue-50 text-blue-700'
+                        : 'border-slate-200 bg-white text-slate-700 hover:bg-slate-50'
+                    }`}
+                  >
+                    {ef.label}
+                  </button>
+                ))}
+              </div>
+            </div>
+
+            {/* AI学習対策・透過ウォーターマーク（画像の上に重ねる） */}
+            <div className="space-y-2.5 border-t border-slate-200 pt-3">
+              <p className="text-xs font-extrabold text-rose-700">
+                🛡 透過ウォーターマーク（画像の上・AI対策）
+              </p>
+              <div className="grid grid-cols-3 gap-1">
+                {(
+                  [
+                    { id: 'none', label: 'なし' },
+                    { id: 'diagonal-grid', label: '斜め全面' },
+                    { id: 'bottom-bar', label: '下部透過帯' },
+                  ] as { id: WatermarkStyle; label: string }[]
+                ).map((wm) => {
+                  const cur = project.background.watermark?.style ?? 'none';
+                  return (
+                    <button
+                      key={wm.id}
+                      onClick={() =>
+                        updateBackground(
+                          {
+                            watermark: {
+                              style: wm.id,
+                              text:
+                                project.background.watermark?.text ||
+                                'NO AI / イベントSSの生成AI利用・AI学習禁止',
+                              opacity: project.background.watermark?.opacity ?? 0.22,
+                              color: project.background.watermark?.color || '#ffffff',
+                            },
+                          },
+                          true
+                        )
+                      }
+                      className={`rounded-lg border px-1.5 py-1.5 text-[11px] font-bold transition ${
+                        cur === wm.id
+                          ? 'border-rose-600 bg-rose-50 text-rose-700'
+                          : 'border-slate-200 bg-white text-slate-700 hover:bg-slate-50'
+                      }`}
+                    >
+                      {wm.label}
+                    </button>
+                  );
+                })}
+              </div>
+
+              {(project.background.watermark?.style ?? 'none') !== 'none' && (
+                <div className="space-y-2 rounded-xl bg-slate-50 p-2.5">
+                  <label className="block">
+                    <span className="mb-1 block text-[11px] font-bold text-slate-700">
+                      透かし文字の内容
+                    </span>
+                    <input
+                      type="text"
+                      value={project.background.watermark?.text ?? ''}
+                      onChange={(e) =>
+                        updateBackground(
+                          {
+                            watermark: {
+                              style: project.background.watermark?.style ?? 'diagonal-grid',
+                              text: e.target.value,
+                              opacity: project.background.watermark?.opacity ?? 0.22,
+                              color: project.background.watermark?.color || '#ffffff',
+                            },
+                          },
+                          false
+                        )
+                      }
+                      className="w-full rounded-lg border border-slate-300 bg-white px-2 py-1.5 text-xs"
+                    />
+                  </label>
+                  <SliderRow
+                    label="透かしの濃さ"
+                    value={Math.round((project.background.watermark?.opacity ?? 0.22) * 100)}
+                    min={8}
+                    max={60}
+                    unit="%"
+                    onChange={(v) =>
+                      updateBackground(
+                        {
+                          watermark: {
+                            style: project.background.watermark?.style ?? 'diagonal-grid',
+                            text:
+                              project.background.watermark?.text ||
+                              'NO AI / イベントSSの生成AI利用・AI学習禁止',
+                            opacity: v / 100,
+                            color: project.background.watermark?.color || '#ffffff',
+                          },
+                        },
+                        false
+                      )
+                    }
+                  />
+                  <label className="flex items-center justify-between text-[11px] font-bold text-slate-700">
+                    <span>透かしの色</span>
+                    <input
+                      type="color"
+                      value={project.background.watermark?.color || '#ffffff'}
+                      onChange={(e) =>
+                        updateBackground(
+                          {
+                            watermark: {
+                              style: project.background.watermark?.style ?? 'diagonal-grid',
+                              text:
+                                project.background.watermark?.text ||
+                                'NO AI / イベントSSの生成AI利用・AI学習禁止',
+                              opacity: project.background.watermark?.opacity ?? 0.22,
+                              color: e.target.value,
+                            },
+                          },
+                          false
+                        )
+                      }
+                      className="h-7 w-14 cursor-pointer rounded border border-slate-300"
+                    />
+                  </label>
+                </div>
+              )}
+            </div>
+
+            {/* 文字を読みやすくする暗幕 */}
+            <div className="space-y-2.5 border-t border-slate-200 pt-3">
+              <p className="text-xs font-extrabold text-slate-800">
+                暗幕フィルター（文字を見やすくする）
+              </p>
+              <select
+                value={project.background.overlayType}
+                onChange={(e) => updateBackground({ overlayType: e.target.value as OverlayType })}
+                className="w-full rounded-lg border border-slate-300 bg-white px-2.5 py-2 text-xs font-bold text-slate-700"
+              >
+                <option value="none">なし</option>
+                <option value="solid">全体をうっすら暗く</option>
+                <option value="gradient-bottom">下側を暗く（下に文字を置く時）</option>
+                <option value="gradient-left">左側を暗く（左に文字を置く時）</option>
+                <option value="gradient-right">右側を暗く（右に文字を置く時）</option>
+                <option value="vignette">まわりを暗く（中央を目立たせる）</option>
+              </select>
+
+              {project.background.overlayType !== 'none' && (
+                <>
+                  <SliderRow
+                    label="暗幕の濃さ"
+                    value={Math.round(project.background.overlayOpacity * 100)}
+                    min={0}
+                    max={90}
+                    unit="%"
+                    onChange={(v) => updateBackground({ overlayOpacity: v / 100 }, false)}
+                  />
+                  <label className="flex items-center justify-between text-xs font-bold text-slate-700">
+                    <span>暗幕の色</span>
+                    <input
+                      type="color"
+                      value={project.background.overlayColor}
+                      onChange={(e) => updateBackground({ overlayColor: e.target.value }, false)}
+                      className="h-7 w-14 cursor-pointer rounded border border-slate-300"
+                    />
+                  </label>
+                </>
+              )}
+            </div>
+          </div>
+        )}
+
+        {activeTab === 'layers' && (
+          <div className="space-y-3">
+            <div>
+              <h3 className="text-sm font-extrabold text-slate-900">要素の重なり順（上ほど前面）</h3>
+              <p className="mt-0.5 text-xs text-slate-500">
+                重なって選びにくいパーツも、ここから確実に選べます。
+              </p>
+            </div>
+
+            <div className="space-y-1.5">
+              {[...project.elements].reverse().map((el) => {
+                const isSel = el.id === selectedId;
+                return (
+                  <div
+                    key={el.id}
+                    onClick={() => selectElement(el.id)}
+                    className={`cursor-pointer rounded-xl border px-2.5 py-2 text-xs transition ${
+                      isSel
+                        ? 'border-blue-500 bg-blue-50 font-extrabold text-blue-800'
+                        : 'border-slate-200 bg-white text-slate-700 hover:bg-slate-50'
+                    }`}
+                  >
+                    <div className="flex items-center justify-between gap-1">
+                      <span className="truncate">{el.label}</span>
+                      <div
+                        className="flex shrink-0 items-center gap-0.5"
+                        onClick={(e) => e.stopPropagation()}
+                      >
+                        <button
+                          onClick={() => toggleVisible(el.id)}
+                          aria-label={el.visible ? '隠す' : '表示する'}
+                          title={el.visible ? '隠す' : '表示する'}
+                          className="rounded p-1 hover:bg-slate-200"
+                        >
+                          {el.visible ? (
+                            <Eye className="h-3.5 w-3.5" />
+                          ) : (
+                            <EyeOff className="h-3.5 w-3.5 text-slate-400" />
+                          )}
+                        </button>
+                        <button
+                          onClick={() => toggleLock(el.id)}
+                          aria-label={el.locked ? '固定を解除' : '位置を固定'}
+                          title={el.locked ? '固定を解除' : '位置を固定'}
+                          className="rounded p-1 hover:bg-slate-200"
+                        >
+                          {el.locked ? (
+                            <Lock className="h-3.5 w-3.5 text-amber-600" />
+                          ) : (
+                            <Unlock className="h-3.5 w-3.5 text-slate-400" />
+                          )}
+                        </button>
+                        <button
+                          onClick={() => deleteElement(el.id)}
+                          aria-label="削除"
+                          title="削除"
+                          className="rounded p-1 text-rose-500 hover:bg-rose-50"
+                        >
+                          <Trash2 className="h-3.5 w-3.5" />
+                        </button>
+                      </div>
+                    </div>
+
+                    <div
+                      className="mt-1.5 grid grid-cols-4 gap-1"
+                      onClick={(e) => e.stopPropagation()}
+                    >
+                      <button
+                        onClick={() => moveLayer(el.id, 'top')}
+                        aria-label="最前面へ"
+                        title="最前面へ"
+                        className="inline-flex items-center justify-center gap-0.5 rounded bg-slate-100 py-1 text-[10px] font-bold text-slate-700 hover:bg-slate-200"
+                      >
+                        <ChevronsUp className="h-3 w-3" />
+                        最前面
+                      </button>
+                      <button
+                        onClick={() => moveLayer(el.id, 'up')}
+                        aria-label="一つ前へ"
+                        title="一つ前へ"
+                        className="inline-flex items-center justify-center gap-0.5 rounded bg-slate-100 py-1 text-[10px] font-bold text-slate-700 hover:bg-slate-200"
+                      >
+                        <ChevronUp className="h-3 w-3" />
+                        前へ
+                      </button>
+                      <button
+                        onClick={() => moveLayer(el.id, 'down')}
+                        aria-label="一つ後ろへ"
+                        title="一つ後ろへ"
+                        className="inline-flex items-center justify-center gap-0.5 rounded bg-slate-100 py-1 text-[10px] font-bold text-slate-700 hover:bg-slate-200"
+                      >
+                        <ChevronDown className="h-3 w-3" />
+                        後ろへ
+                      </button>
+                      <button
+                        onClick={() => moveLayer(el.id, 'bottom')}
+                        aria-label="最背面へ"
+                        title="最背面へ"
+                        className="inline-flex items-center justify-center gap-0.5 rounded bg-slate-100 py-1 text-[10px] font-bold text-slate-700 hover:bg-slate-200"
+                      >
+                        <ChevronsDown className="h-3 w-3" />
+                        最背面
+                      </button>
+                    </div>
+                  </div>
+                );
+              })}
+            </div>
+          </div>
+        )}
+      </div>
+    </aside>
+  );
+};
+
+const SliderRow: React.FC<{
+  label: string;
+  value: number;
+  min: number;
+  max: number;
+  unit?: string;
+  onChange: (val: number) => void;
+}> = ({ label, value, min, max, unit = '', onChange }) => (
+  <div>
+    <div className="mb-1 flex items-center justify-between text-xs font-bold text-slate-700">
+      <span>{label}</span>
+      <span className="tabular-nums text-slate-500">
+        {value}
+        {unit}
+      </span>
+    </div>
+    <input
+      type="range"
+      min={min}
+      max={max}
+      value={value}
+      onChange={(e) => onChange(Number(e.target.value))}
+      className="w-full"
+    />
+  </div>
+);

@@ -1,0 +1,543 @@
+import React, { useEffect, useRef, useState } from 'react';
+import {
+  Camera,
+  Copy,
+  Download,
+  FileUp,
+  FolderOpen,
+  HelpCircle,
+  Image as ImageIcon,
+  LayoutGrid,
+  Plus,
+  Sparkles,
+  Trash2,
+  Users,
+  X,
+} from 'lucide-react';
+import { ASPECT_CONFIG, GuildInfo, Project, ProjectSummary } from '../types/editor';
+import { TEMPLATES, TemplateDefinition } from '../constants/templates';
+import {
+  deleteProjectFromDb,
+  getAssetsForProject,
+  getProjectFromDb,
+  listProjectsFromDb,
+  loadMyGuildPreset,
+  saveProjectToDb,
+} from '../storage/projectDb';
+import { exportProjectFile, importProjectFile } from '../storage/projectFile';
+
+interface HomeViewProps {
+  onOpenProject: (project: Project, assets: Record<string, string>) => void;
+}
+
+export const HomeView: React.FC<HomeViewProps> = ({ onOpenProject }) => {
+  const [savedProjects, setSavedProjects] = useState<ProjectSummary[]>([]);
+  const [myGuildPreset, setMyGuildPreset] = useState<GuildInfo | null>(null);
+  const [filter, setFilter] = useState<'all' | 'poster' | 'recruit' | 'ss-event' | 'free'>('all');
+  const [showGuide, setShowGuide] = useState(false);
+  const [toast, setToast] = useState<string | null>(null);
+  const [isDraggingProjectFile, setIsDraggingProjectFile] = useState(false);
+  const fileInputRef = useRef<HTMLInputElement>(null);
+
+  const refreshList = async () => {
+    try {
+      const [list, preset] = await Promise.all([listProjectsFromDb(), loadMyGuildPreset()]);
+      setSavedProjects(list);
+      setMyGuildPreset(preset);
+    } catch (err) {
+      console.error(err);
+    }
+  };
+
+  useEffect(() => {
+    refreshList();
+  }, []);
+
+  const showToast = (msg: string) => {
+    setToast(msg);
+    window.setTimeout(() => setToast(null), 3200);
+  };
+
+  const handleStartTemplate = async (tpl: TemplateDefinition) => {
+    const project = tpl.buildProject(myGuildPreset ?? undefined);
+    await saveProjectToDb(project);
+    onOpenProject(project, {});
+  };
+
+  const handleResumeProject = async (id: string) => {
+    const project = await getProjectFromDb(id);
+    if (!project) {
+      showToast('作品データが見つかりませんでした');
+      return;
+    }
+    const assets = await getAssetsForProject(project);
+    onOpenProject(project, assets);
+  };
+
+  const handleDuplicateAndOpen = async (id: string) => {
+    const original = await getProjectFromDb(id);
+    if (!original) return;
+    const assets = await getAssetsForProject(original);
+    const now = Date.now();
+    const copy: Project = {
+      ...(JSON.parse(JSON.stringify(original)) as Project),
+      id: `proj_${Math.random().toString(36).slice(2, 9)}`,
+      name: `${original.name} (使いまわし)`,
+      createdAt: now,
+      updatedAt: now,
+    };
+    await saveProjectToDb(copy);
+    onOpenProject(copy, assets);
+  };
+
+  const handleExportSavedProject = async (id: string) => {
+    const project = await getProjectFromDb(id);
+    if (!project) return;
+    const assets = await getAssetsForProject(project);
+    exportProjectFile(project, assets);
+    showToast('プロジェクトファイル（.srguild.json）を保存しました');
+  };
+
+  const handleDeleteProject = async (id: string, name: string) => {
+    if (!window.confirm(`「${name}」を削除しますか？（元に戻せません）`)) return;
+    await deleteProjectFromDb(id);
+    await refreshList();
+    showToast('作品を削除しました');
+  };
+
+  const handleImportFileObj = async (file: File) => {
+    try {
+      const { project, assets } = await importProjectFile(file);
+      onOpenProject(project, assets);
+    } catch (err) {
+      showToast(err instanceof Error ? err.message : 'ファイルの読み込みに失敗しました');
+    }
+  };
+
+  const handleImportFile = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    e.target.value = '';
+    if (!file) return;
+    await handleImportFileObj(file);
+  };
+
+  const handleDropProjectFile = async (e: React.DragEvent) => {
+    e.preventDefault();
+    setIsDraggingProjectFile(false);
+    const file = Array.from(e.dataTransfer.files).find((f) => f.name.endsWith('.json'));
+    if (!file) {
+      showToast('.srguild.json ファイルをドロップしてください');
+      return;
+    }
+    await handleImportFileObj(file);
+  };
+
+  const filteredTemplates = TEMPLATES.filter((t) => filter === 'all' || t.category === filter);
+
+  const formatDate = (ts: number) => {
+    const d = new Date(ts);
+    const pad = (n: number) => String(n).padStart(2, '0');
+    return `${d.getFullYear()}/${pad(d.getMonth() + 1)}/${pad(d.getDate())} ${pad(d.getHours())}:${pad(d.getMinutes())}`;
+  };
+
+  return (
+    <div
+      onDragOver={(e) => {
+        e.preventDefault();
+        setIsDraggingProjectFile(true);
+      }}
+      onDragLeave={() => setIsDraggingProjectFile(false)}
+      onDrop={handleDropProjectFile}
+      className="relative min-h-screen bg-[#F5F7FB] text-slate-800"
+    >
+      {isDraggingProjectFile && (
+        <div className="pointer-events-none fixed inset-0 z-50 flex items-center justify-center bg-blue-600/20 backdrop-blur-[2px]">
+          <div className="rounded-2xl border-4 border-dashed border-blue-500 bg-white px-8 py-6 text-center shadow-2xl">
+            <p className="text-lg font-extrabold text-blue-700">
+              ここに保存ファイル（.srguild.json）をドロップして再開！
+            </p>
+          </div>
+        </div>
+      )}
+      {/* ヘッダー */}
+      <header className="sticky top-0 z-20 border-b border-slate-200 bg-white/95 backdrop-blur">
+        <div className="mx-auto flex max-w-6xl items-center justify-between px-4 py-3.5 sm:px-6">
+          <div className="flex items-center gap-3">
+            <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-gradient-to-br from-blue-600 to-sky-500 text-white shadow-sm">
+              <Sparkles className="h-5 w-5" />
+            </div>
+            <div>
+              <h1 className="text-lg font-extrabold tracking-tight text-slate-900 sm:text-xl">
+                スタレゾ ギルドスタジオ
+              </h1>
+              <p className="text-xs text-slate-500">
+                BLUE PROTOCOL: STAR RESONANCE 宣伝ポスター・メンバー募集画像メーカー
+              </p>
+            </div>
+          </div>
+
+          <div className="flex items-center gap-2">
+            {myGuildPreset && (
+              <span className="hidden items-center gap-1.5 rounded-full bg-blue-50 px-3 py-1 text-xs font-bold text-blue-700 sm:inline-flex">
+                <Users className="h-3.5 w-3.5" />
+                記憶中: {myGuildPreset.guildName}
+              </span>
+            )}
+            <button
+              onClick={() => fileInputRef.current?.click()}
+              className="inline-flex items-center gap-1.5 rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm font-bold text-slate-700 hover:bg-slate-50"
+            >
+              <FileUp className="h-4 w-4 text-blue-600" />
+              <span className="hidden sm:inline">ファイル読込</span>
+            </button>
+            <button
+              onClick={() => setShowGuide(true)}
+              className="inline-flex items-center gap-1.5 rounded-lg bg-slate-100 px-3 py-2 text-sm font-bold text-slate-700 hover:bg-slate-200"
+            >
+              <HelpCircle className="h-4 w-4" />
+              <span>使い方</span>
+            </button>
+            <input
+              ref={fileInputRef}
+              type="file"
+              accept=".json,.srguild.json"
+              onChange={handleImportFile}
+              className="hidden"
+            />
+          </div>
+        </div>
+      </header>
+
+      <main className="mx-auto max-w-6xl space-y-10 px-4 py-8 sm:px-6">
+        {/* 3つの大きな目的スタートカード */}
+        <section className="space-y-4">
+          <div className="text-center sm:text-left">
+            <h2 className="text-xl font-extrabold text-slate-900 sm:text-2xl">
+              作りたい画像を選んでスタート
+            </h2>
+            <p className="mt-1 text-sm text-slate-600">
+              選んだあとも、文字・写真・募集要項はすべてマウスや指のドラッグで自由に配置できます。
+            </p>
+          </div>
+
+          <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-4">
+            <button
+              onClick={() => handleStartTemplate(TEMPLATES[0])}
+              className="group flex flex-col justify-between rounded-2xl border-2 border-slate-200 bg-white p-5 text-left shadow-sm transition hover:border-blue-500 hover:shadow-md"
+            >
+              <div>
+                <div className="mb-3 inline-flex h-12 w-12 items-center justify-center rounded-xl bg-blue-50 text-blue-600 group-hover:bg-blue-600 group-hover:text-white transition">
+                  <ImageIcon className="h-6 w-6" />
+                </div>
+                <h3 className="text-lg font-extrabold text-slate-900">ギルド宣伝ポスター</h3>
+                <p className="mt-1.5 text-sm leading-relaxed text-slate-600">
+                  スクショ全面に、おしゃれなフォントや発光・袋文字を自由に配置してギルドをアピール！
+                </p>
+              </div>
+              <span className="mt-4 inline-flex items-center text-sm font-bold text-blue-600 group-hover:translate-x-1 transition">
+                宣伝ポスターを作る →
+              </span>
+            </button>
+
+            <button
+              onClick={() => handleStartTemplate(TEMPLATES[1])}
+              className="group flex flex-col justify-between rounded-2xl border-2 border-slate-200 bg-white p-5 text-left shadow-sm transition hover:border-blue-500 hover:shadow-md"
+            >
+              <div>
+                <div className="mb-3 inline-flex h-12 w-12 items-center justify-center rounded-xl bg-indigo-50 text-indigo-600 group-hover:bg-indigo-600 group-hover:text-white transition">
+                  <Users className="h-6 w-6" />
+                </div>
+                <h3 className="text-lg font-extrabold text-slate-900">メンバー募集カード</h3>
+                <p className="mt-1.5 text-sm leading-relaxed text-slate-600">
+                  かわいい・ポップ・和風・雑誌風など8種の要項デザインでギルドIDや活動内容を整理！
+                </p>
+              </div>
+              <span className="mt-4 inline-flex items-center text-sm font-bold text-indigo-600 group-hover:translate-x-1 transition">
+                募集カードを作る →
+              </span>
+            </button>
+
+            <button
+              onClick={() => {
+                const ssTpl = TEMPLATES.find((t) => t.category === 'ss-event') ?? TEMPLATES[0];
+                handleStartTemplate(ssTpl);
+              }}
+              className="group flex flex-col justify-between rounded-2xl border-2 border-slate-200 bg-white p-5 text-left shadow-sm transition hover:border-pink-500 hover:shadow-md"
+            >
+              <div>
+                <div className="mb-3 inline-flex h-12 w-12 items-center justify-center rounded-xl bg-pink-50 text-pink-600 group-hover:bg-pink-600 group-hover:text-white transition">
+                  <Camera className="h-6 w-6" />
+                </div>
+                <h3 className="text-lg font-extrabold text-slate-900">SS集会・撮影会告知</h3>
+                <p className="mt-1.5 text-sm leading-relaxed text-slate-600">
+                  日時・集合場所・指定Ch・ドレスコード・タイムテーブルをまとめた撮影会フライヤー！
+                </p>
+              </div>
+              <span className="mt-4 inline-flex items-center text-sm font-bold text-pink-600 group-hover:translate-x-1 transition">
+                SS集会告知を作る →
+              </span>
+            </button>
+
+            <button
+              onClick={() => handleStartTemplate(TEMPLATES[TEMPLATES.length - 1])}
+              className="group flex flex-col justify-between rounded-2xl border-2 border-slate-200 bg-white p-5 text-left shadow-sm transition hover:border-amber-500 hover:shadow-md"
+            >
+              <div>
+                <div className="mb-3 inline-flex h-12 w-12 items-center justify-center rounded-xl bg-amber-50 text-amber-600 group-hover:bg-amber-500 group-hover:text-white transition">
+                  <Plus className="h-6 w-6" />
+                </div>
+                <h3 className="text-lg font-extrabold text-slate-900">白紙から自由に作る</h3>
+                <p className="mt-1.5 text-sm leading-relaxed text-slate-600">
+                  枠にとらわれず、背景・複数スクショ・文字・バッジをゼロから思い通りに配置したい方に。
+                </p>
+              </div>
+              <span className="mt-4 inline-flex items-center text-sm font-bold text-amber-600 group-hover:translate-x-1 transition">
+                白紙ではじめる →
+              </span>
+            </button>
+          </div>
+        </section>
+
+        {/* 前回のつづき・使いまわし（自動保存済みの作品） */}
+        <section className="space-y-4">
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <div>
+              <h2 className="flex items-center gap-2 text-lg font-extrabold text-slate-900">
+                <FolderOpen className="h-5 w-5 text-blue-600" />
+                前回のつづき・使いまわし（保存した作品）
+              </h2>
+              <p className="text-xs text-slate-500">
+                完全ローカル完結・PC内に自動保存されます。保存ファイル（.srguild.json）はこの画面にドラッグ＆ドロップでも読み込めます。
+              </p>
+            </div>
+            <button
+              onClick={() => fileInputRef.current?.click()}
+              className="inline-flex items-center gap-1.5 rounded-xl border border-blue-200 bg-blue-50 px-3.5 py-2 text-sm font-bold text-blue-700 hover:bg-blue-100"
+            >
+              <FileUp className="h-4 w-4" />
+              保存ファイル（.srguild.json）を読み込む
+            </button>
+          </div>
+
+          {savedProjects.length === 0 ? (
+            <div className="rounded-2xl border border-dashed border-slate-300 bg-white p-8 text-center">
+              <p className="text-sm font-bold text-slate-600">まだ保存された作品はありません</p>
+              <p className="mt-1 text-xs text-slate-500">
+                上のメニューや下のテンプレートから作成を始めると、ここに自動で保存されます。
+              </p>
+            </div>
+          ) : (
+            <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+              {savedProjects.map((item) => (
+                <div
+                  key={item.id}
+                  className="flex flex-col overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm transition hover:shadow-md"
+                >
+                  <button
+                    onClick={() => handleResumeProject(item.id)}
+                    className="relative flex aspect-video w-full items-center justify-center overflow-hidden bg-slate-900 text-left"
+                  >
+                    {item.thumbnailDataUrl ? (
+                      <img
+                        src={item.thumbnailDataUrl}
+                        alt={item.name}
+                        className="h-full w-full object-contain"
+                      />
+                    ) : (
+                      <div className="text-xs font-bold text-slate-400">プレビュー生成待ち</div>
+                    )}
+                    <span className="absolute right-2 top-2 rounded-md bg-black/70 px-2 py-0.5 text-[11px] font-bold text-white">
+                      {ASPECT_CONFIG[item.aspectRatio].shortLabel}
+                    </span>
+                  </button>
+
+                  <div className="flex flex-1 flex-col justify-between p-4">
+                    <div>
+                      <h3 className="truncate text-base font-extrabold text-slate-900">
+                        {item.name}
+                      </h3>
+                      <p className="mt-0.5 text-xs text-slate-500">
+                        更新: {formatDate(item.updatedAt)}
+                      </p>
+                    </div>
+
+                    <div className="mt-4 flex flex-wrap gap-2">
+                      <button
+                        onClick={() => handleResumeProject(item.id)}
+                        className="flex-1 rounded-lg bg-blue-600 px-3 py-2 text-xs font-bold text-white hover:bg-blue-700"
+                      >
+                        つづきを編集
+                      </button>
+                      <button
+                        onClick={() => handleDuplicateAndOpen(item.id)}
+                        title="元の作品を残したままコピーして使いまわす"
+                        className="inline-flex items-center gap-1 rounded-lg border border-slate-300 bg-white px-2.5 py-2 text-xs font-bold text-slate-700 hover:bg-slate-50"
+                      >
+                        <Copy className="h-3.5 w-3.5" />
+                        コピーして使う
+                      </button>
+                      <button
+                        onClick={() => handleExportSavedProject(item.id)}
+                        title="バックアップ・共有用ファイル(.srguild.json)として保存"
+                        className="inline-flex items-center justify-center rounded-lg border border-slate-300 bg-white p-2 text-slate-600 hover:bg-slate-50"
+                      >
+                        <Download className="h-3.5 w-3.5" />
+                      </button>
+                      <button
+                        onClick={() => handleDeleteProject(item.id, item.name)}
+                        title="この作品を削除"
+                        className="inline-flex items-center justify-center rounded-lg border border-rose-200 bg-rose-50 p-2 text-rose-600 hover:bg-rose-100"
+                      >
+                        <Trash2 className="h-3.5 w-3.5" />
+                      </button>
+                    </div>
+                  </div>
+                </div>
+              ))}
+            </div>
+          )}
+        </section>
+
+        {/* テンプレート一覧 */}
+        <section className="space-y-4 pb-8">
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <h2 className="flex items-center gap-2 text-lg font-extrabold text-slate-900">
+              <LayoutGrid className="h-5 w-5 text-blue-600" />
+              デザインテンプレートから選ぶ
+            </h2>
+
+            <div className="flex flex-wrap gap-1.5 rounded-xl bg-slate-200/70 p-1">
+              {(
+                [
+                  { id: 'all', label: 'すべて' },
+                  { id: 'poster', label: '宣伝ポスター' },
+                  { id: 'recruit', label: 'メンバー募集' },
+                  { id: 'ss-event', label: 'SS集会・撮影会' },
+                  { id: 'free', label: '白紙' },
+                ] as const
+              ).map((tab) => (
+                <button
+                  key={tab.id}
+                  onClick={() => setFilter(tab.id)}
+                  className={`rounded-lg px-3 py-1.5 text-xs font-bold transition ${
+                    filter === tab.id
+                      ? 'bg-white text-blue-700 shadow-sm'
+                      : 'text-slate-600 hover:text-slate-900'
+                  }`}
+                >
+                  {tab.label}
+                </button>
+              ))}
+            </div>
+          </div>
+
+          <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+            {filteredTemplates.map((tpl) => (
+              <div
+                key={tpl.id}
+                className="flex flex-col overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm transition hover:border-blue-400 hover:shadow-md"
+              >
+                <div
+                  onClick={() => handleStartTemplate(tpl)}
+                  role="button"
+                  tabIndex={0}
+                  onKeyDown={(e) => {
+                    if (e.key === 'Enter' || e.key === ' ') {
+                      e.preventDefault();
+                      handleStartTemplate(tpl);
+                    }
+                  }}
+                  className={`relative flex h-36 cursor-pointer flex-col justify-between bg-gradient-to-br p-4 ${tpl.accentGradient}`}
+                >
+                  <div className="flex items-center justify-between">
+                    <span className="rounded-full bg-black/45 px-2.5 py-0.5 text-[11px] font-bold text-white backdrop-blur-sm">
+                      {ASPECT_CONFIG[tpl.aspectRatio].shortLabel}
+                    </span>
+                    <div className="flex gap-1">
+                      {tpl.tags.slice(0, 2).map((tag) => (
+                        <span
+                          key={tag}
+                          className="rounded-md bg-white/85 px-2 py-0.5 text-[10px] font-bold text-slate-800"
+                        >
+                          {tag}
+                        </span>
+                      ))}
+                    </div>
+                  </div>
+                  <div className="rounded-lg bg-black/35 px-3 py-1.5 text-sm font-extrabold text-white backdrop-blur-sm">
+                    {tpl.name}
+                  </div>
+                </div>
+
+                <div className="flex flex-1 flex-col justify-between p-4">
+                  <p className="text-xs leading-relaxed text-slate-600">{tpl.description}</p>
+                  <button
+                    onClick={() => handleStartTemplate(tpl)}
+                    className="mt-4 w-full rounded-xl bg-slate-900 px-4 py-2.5 text-sm font-bold text-white transition hover:bg-blue-600"
+                  >
+                    このテンプレートで作る
+                  </button>
+                </div>
+              </div>
+            ))}
+          </div>
+        </section>
+      </main>
+
+      {/* 使い方モーダル */}
+      {showGuide && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/50 p-4 backdrop-blur-xs">
+          <div className="w-full max-w-lg rounded-2xl bg-white p-6 shadow-xl">
+            <div className="flex items-center justify-between border-b border-slate-200 pb-3">
+              <h3 className="text-lg font-extrabold text-slate-900">かんたん3ステップの使い方</h3>
+              <button
+                onClick={() => setShowGuide(false)}
+                aria-label="閉じる"
+                title="閉じる"
+                className="inline-flex items-center gap-1 rounded-lg border border-slate-200 bg-slate-50 px-2.5 py-1.5 text-xs font-bold text-slate-600 hover:bg-slate-100"
+              >
+                <X className="h-4 w-4" />
+                <span>閉じる</span>
+              </button>
+            </div>
+            <ol className="mt-4 space-y-3 text-sm text-slate-700">
+              <li className="rounded-xl bg-blue-50/70 p-3">
+                <strong className="text-blue-700">① 型（テンプレート）を選ぶ</strong>
+                <p className="mt-0.5 text-xs text-slate-600">
+                  「宣伝ポスター」や「メンバー募集カード」を選ぶだけで、すぐ使える配置が開きます。
+                </p>
+              </li>
+              <li className="rounded-xl bg-indigo-50/70 p-3">
+                <strong className="text-indigo-700">② スクショと文字を自由に編集</strong>
+                <p className="mt-0.5 text-xs text-slate-600">
+                  スクショ枠をクリックして画像を選び、文字はダブルクリックで書き換え可能。ドラッグで移動・拡大縮小・回転も自由自在です。
+                </p>
+              </li>
+              <li className="rounded-xl bg-emerald-50/70 p-3">
+                <strong className="text-emerald-700">③ 画像を保存＆前回の使いまわし</strong>
+                <p className="mt-0.5 text-xs text-slate-600">
+                  完成画像は高画質PNGで保存でき、X投稿用テキストも自動作成。作業内容は自動保存され、専用ファイル（.srguild.json）で別端末へも引き継げます。
+                </p>
+              </li>
+            </ol>
+            <div className="mt-5 flex justify-end">
+              <button
+                onClick={() => setShowGuide(false)}
+                className="rounded-xl bg-blue-600 px-5 py-2.5 text-sm font-bold text-white hover:bg-blue-700"
+              >
+                わかりました
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* トースト通知 */}
+      {toast && (
+        <div className="fixed bottom-5 right-5 z-50 rounded-xl bg-slate-900 px-4 py-3 text-sm font-bold text-white shadow-lg">
+          {toast}
+        </div>
+      )}
+    </div>
+  );
+};

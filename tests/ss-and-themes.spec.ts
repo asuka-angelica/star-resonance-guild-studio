@@ -1,0 +1,141 @@
+import { expect, test } from '@playwright/test';
+
+const TARGET_URL = process.env.TEST_TARGET_URL!;
+
+test.describe('新機能検証：募集要項8種デザイン＆SS集会・撮影会機能', () => {
+  test('1. 8種類の個性派デザインをワンクリックで切り替え、キャンバスへ即時描画される', async ({
+    page,
+  }) => {
+    const errors: string[] = [];
+    page.on('pageerror', (e) => errors.push(e.message));
+
+    await page.goto(TARGET_URL);
+    await page.getByRole('button', { name: /メンバー募集カード/ }).click();
+    await page.getByRole('button', { name: '募集要項', exact: true }).click();
+
+    const canvas = page.locator('canvas').first();
+    await expect(canvas).toBeVisible();
+
+    const themes = [
+      '透過ガラス（画像重ね用）',
+      'マステ＆方眼ノート',
+      'ポップ＆元気チラシ',
+      'おしゃれ雑誌風',
+      '和モダン・和紙額縁',
+      '星詠みアンティーク金枠',
+      'クリア・すりガラス',
+      'サイバーHUD・面取り',
+      '王道RPGステータス',
+    ];
+
+    const hashes = new Set<string>();
+    for (const name of themes) {
+      await page.getByRole('button', { name: new RegExp(name) }).first().click();
+      await page.waitForTimeout(120);
+      const hash = await canvas.evaluate((c: HTMLCanvasElement) => c.toDataURL('image/png'));
+      hashes.add(hash);
+    }
+
+    // 9種すべて視覚的に異なるデザインとして描画されていること
+    expect(hashes.size).toBe(9);
+    // 1クリック透過切替（透明0%）が動作すること
+    await page.getByRole('button', { name: '透明0%' }).first().click();
+    await page.waitForTimeout(100);
+    const transparentHash = await canvas.evaluate((c: HTMLCanvasElement) => c.toDataURL('image/png'));
+    expect(hashes.has(transparentHash)).toBe(false);
+    expect(errors).toEqual([]);
+  });
+
+  test('2. SS集会・撮影会テンプレート＆専用フォーム（日時・場所・Ch・ドレスコード）＆X告知文自動生成', async ({
+    page,
+  }) => {
+    const errors: string[] = [];
+    page.on('pageerror', (e) => errors.push(e.message));
+
+    await page.goto(TARGET_URL);
+
+    // ホームに「SS集会・撮影会告知」と新テンプレートがあること
+    await expect(page.getByRole('button', { name: /SS集会・撮影会告知/ })).toBeVisible();
+    await expect(page.getByText('全面スクショ×透過要項カード（ギルド募集）')).toBeVisible();
+    await expect(page.getByText('📸 SS集会 全面スクショ×透過要項（16:9）')).toBeVisible();
+    await expect(page.getByText('和モダン・雅ギルド募集')).toBeVisible();
+    await expect(page.getByText('ポップ＆元気募集チラシ')).toBeVisible();
+
+    // SS集会・撮影会から開始
+    await page.getByRole('button', { name: /SS集会・撮影会告知/ }).click();
+    await expect(page.locator('canvas').first()).toBeVisible();
+
+    // 募集要項タブで自動的にSS集会フォームが開くこと
+    await page.getByRole('button', { name: '募集要項', exact: true }).click();
+    await page.getByLabel('SS集会・撮影会タイトル').fill('真冬の星空SS撮影会');
+    await page.getByLabel('開催日時').fill('12月30日（火）22:00〜24:00');
+    await page.getByLabel('集合場所・スポット').fill('新生アステルリーズ 展望台');
+    await page.getByLabel('指定チャンネル（Ch）').fill('Ch.5');
+    await page.getByLabel('ドレスコード・テーマ').fill('白コーデ・冬衣装');
+
+    // バッジタブにSS集会専用バッジがあること
+    await page.getByRole('button', { name: 'バッジ', exact: true }).click();
+    await expect(page.getByRole('button', { name: /ドレスコード自由/ })).toBeVisible();
+    await page.getByRole('button', { name: /見学のみ大歓迎/ }).click();
+
+    // 書き出しモーダルで「SS集会告知用」X投稿テキストが自動生成されること（AI注意事項含む）
+    await page.getByRole('button', { name: '画像を保存' }).click();
+    const postBox = page.locator('textarea').last();
+    await expect(postBox).toHaveValue(/真冬の星空SS撮影会/);
+    await expect(postBox).toHaveValue(/Ch\.5/);
+    await expect(postBox).toHaveValue(/白コーデ・冬衣装/);
+    await expect(postBox).toHaveValue(/イベントSSの生成AI利用・AI学習禁止/);
+    await expect(postBox).toHaveValue(/#スタレゾSS部/);
+    await expect(postBox).toHaveValue(/#スタレゾ撮影会/);
+
+    expect(errors).toEqual([]);
+  });
+
+  test('3. 自由色カスタマイズ（4色独立）・9:16全面SS集会テンプレ・雪/星屑エフェクト・AI禁止バッジ', async ({
+    page,
+  }) => {
+    const errors: string[] = [];
+    page.on('pageerror', (e) => errors.push(e.message));
+
+    await page.goto(TARGET_URL);
+
+    // 9:16 全面スクショ縦長ポスターを開く
+    await expect(page.getByText('📸 SS集会 全面スクショ縦長ポスター（9:16）')).toBeVisible();
+    await page.getByText('📸 SS集会 全面スクショ縦長ポスター（9:16）').click();
+
+    const canvas = page.locator('canvas').first();
+    await expect(canvas).toBeVisible();
+    const dims = await canvas.evaluate((c: HTMLCanvasElement) => ({ w: c.width, h: c.height }));
+    expect(dims).toEqual({ w: 1080, h: 1920 });
+
+    // 背景タブで雪・星屑エフェクト＆透過ウォーターマーク（斜め全面）切替が動作すること
+    await page.getByRole('button', { name: '背景', exact: true }).click();
+    const beforeSnow = await canvas.evaluate((c: HTMLCanvasElement) => c.toDataURL('image/png'));
+    await page.getByRole('button', { name: /星屑キラキラ/ }).click();
+    await page.waitForTimeout(120);
+    const afterSparkle = await canvas.evaluate((c: HTMLCanvasElement) => c.toDataURL('image/png'));
+    expect(afterSparkle).not.toBe(beforeSnow);
+
+    await page.getByRole('button', { name: '斜め全面' }).click();
+    await page.waitForTimeout(120);
+    const afterWatermark = await canvas.evaluate((c: HTMLCanvasElement) => c.toDataURL('image/png'));
+    expect(afterWatermark).not.toBe(afterSparkle);
+
+    // テンプレートに「透過AI禁止透かし（画像上）」が標準配置されていること
+    await page.getByRole('button', { name: '重なり順', exact: true }).click();
+    await expect(page.getByText('透過AI禁止透かし（画像上）')).toBeVisible();
+
+    // 募集要項タブにイベントSS向けAI禁止注意事項と4色自由カスタマイズがあること
+    await page.getByRole('button', { name: '募集要項', exact: true }).click();
+    await expect(page.getByRole('button', { name: /イベントSSの生成AI利用・AI学習禁止/ }).first()).toBeVisible();
+    await expect(page.getByRole('button', { name: /他プレイヤーが写るSSのAI加工禁止/ })).toBeVisible();
+
+    // カードを追加して4色カラーピッカーが左右パネル両方に即表示されること
+    await page.getByRole('button', { name: /マステ＆方眼ノート/ }).click();
+    await expect(page.getByText(/色を自由にカスタマイズ/).first()).toBeVisible();
+    const colorInputs = page.locator('aside input[type="color"]');
+    expect(await colorInputs.count()).toBeGreaterThanOrEqual(4);
+
+    expect(errors).toEqual([]);
+  });
+});

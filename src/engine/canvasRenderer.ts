@@ -1,0 +1,1337 @@
+import {
+  BadgeElement,
+  BackgroundConfig,
+  CanvasElement,
+  DEFAULT_SS_EVENT_INFO,
+  EffectOverlayType,
+  GuildInfo,
+  ImageElement,
+  InfoCardElement,
+  InfoRow,
+  Project,
+  ShapeElement,
+  SsEventInfo,
+  WatermarkConfig,
+} from '../types/editor';
+import { drawRoundedRectPath, drawTextElement, hexToRgba } from './textLayout';
+
+export type LoadedImageMap = Record<string, HTMLImageElement>;
+
+function drawCoverImage(
+  ctx: CanvasRenderingContext2D,
+  img: HTMLImageElement,
+  x: number,
+  y: number,
+  w: number,
+  h: number,
+  zoom: number,
+  offsetX: number,
+  offsetY: number
+) {
+  const imgRatio = img.naturalWidth / Math.max(1, img.naturalHeight);
+  const boxRatio = w / Math.max(1, h);
+  let drawW = w;
+  let drawH = h;
+  if (imgRatio > boxRatio) {
+    drawH = h * zoom;
+    drawW = drawH * imgRatio;
+  } else {
+    drawW = w * zoom;
+    drawH = drawW / imgRatio;
+  }
+  const dx = x + (w - drawW) / 2 + offsetX * (w * 0.45);
+  const dy = y + (h - drawH) / 2 + offsetY * (h * 0.45);
+  ctx.drawImage(img, dx, dy, drawW, drawH);
+}
+
+function drawBackground(
+  ctx: CanvasRenderingContext2D,
+  bg: BackgroundConfig,
+  width: number,
+  height: number,
+  images: LoadedImageMap
+) {
+  ctx.save();
+
+  if (bg.type === 'solid') {
+    ctx.fillStyle = bg.color;
+    ctx.fillRect(0, 0, width, height);
+  } else if (bg.type === 'gradient') {
+    const rad = ((bg.gradientAngle - 90) * Math.PI) / 180;
+    const cx = width / 2;
+    const cy = height / 2;
+    const half = Math.hypot(width, height) / 2;
+    const grad = ctx.createLinearGradient(
+      cx - Math.cos(rad) * half,
+      cy - Math.sin(rad) * half,
+      cx + Math.cos(rad) * half,
+      cy + Math.sin(rad) * half
+    );
+    grad.addColorStop(0, bg.gradientFrom);
+    grad.addColorStop(1, bg.gradientTo);
+    ctx.fillStyle = grad;
+    ctx.fillRect(0, 0, width, height);
+  } else if (bg.type === 'image') {
+    ctx.fillStyle = bg.color || '#0f172a';
+    ctx.fillRect(0, 0, width, height);
+    const img = bg.imageAssetId ? images[bg.imageAssetId] : undefined;
+    if (img && img.complete && img.naturalWidth > 0) {
+      ctx.save();
+      const filters: string[] = [];
+      if (bg.imageBrightness !== 100) filters.push(`brightness(${bg.imageBrightness}%)`);
+      if (bg.imageBlur > 0) filters.push(`blur(${bg.imageBlur}px)`);
+      if (filters.length > 0) ctx.filter = filters.join(' ');
+      drawCoverImage(ctx, img, 0, 0, width, height, bg.imageZoom, bg.imageOffsetX, bg.imageOffsetY);
+      ctx.restore();
+    }
+  }
+
+  // 文字を見やすくする暗幕・グラデーションオーバーレイ
+  if (bg.overlayType !== 'none' && bg.overlayOpacity > 0) {
+    ctx.save();
+    if (bg.overlayType === 'solid') {
+      ctx.fillStyle = hexToRgba(bg.overlayColor, bg.overlayOpacity);
+      ctx.fillRect(0, 0, width, height);
+    } else if (bg.overlayType === 'gradient-bottom') {
+      const grad = ctx.createLinearGradient(0, height * 0.25, 0, height);
+      grad.addColorStop(0, hexToRgba(bg.overlayColor, 0));
+      grad.addColorStop(1, hexToRgba(bg.overlayColor, bg.overlayOpacity));
+      ctx.fillStyle = grad;
+      ctx.fillRect(0, 0, width, height);
+    } else if (bg.overlayType === 'gradient-left') {
+      const grad = ctx.createLinearGradient(width * 0.75, 0, 0, 0);
+      grad.addColorStop(0, hexToRgba(bg.overlayColor, 0));
+      grad.addColorStop(1, hexToRgba(bg.overlayColor, bg.overlayOpacity));
+      ctx.fillStyle = grad;
+      ctx.fillRect(0, 0, width, height);
+    } else if (bg.overlayType === 'gradient-right') {
+      const grad = ctx.createLinearGradient(width * 0.25, 0, width, 0);
+      grad.addColorStop(0, hexToRgba(bg.overlayColor, 0));
+      grad.addColorStop(1, hexToRgba(bg.overlayColor, bg.overlayOpacity));
+      ctx.fillStyle = grad;
+      ctx.fillRect(0, 0, width, height);
+    } else if (bg.overlayType === 'vignette') {
+      const grad = ctx.createRadialGradient(
+        width / 2,
+        height / 2,
+        Math.min(width, height) * 0.25,
+        width / 2,
+        height / 2,
+        Math.hypot(width, height) * 0.6
+      );
+      grad.addColorStop(0, hexToRgba(bg.overlayColor, 0));
+      grad.addColorStop(1, hexToRgba(bg.overlayColor, bg.overlayOpacity));
+      ctx.fillStyle = grad;
+      ctx.fillRect(0, 0, width, height);
+    }
+    ctx.restore();
+  }
+
+  ctx.restore();
+}
+
+function drawImageElement(
+  ctx: CanvasRenderingContext2D,
+  el: ImageElement,
+  images: LoadedImageMap,
+  isExport: boolean
+) {
+  const { width, height } = el;
+  const img = el.assetId ? images[el.assetId] : undefined;
+
+  ctx.save();
+
+  if (el.shadowEnabled) {
+    ctx.shadowColor = 'rgba(2, 6, 23, 0.42)';
+    ctx.shadowBlur = 26;
+    ctx.shadowOffsetX = 0;
+    ctx.shadowOffsetY = 12;
+  }
+
+  // ポラロイド枠
+  if (el.frameStyle === 'polaroid') {
+    const pad = Math.max(12, el.borderWidth || 16);
+    const bottomPad = Math.max(64, height * 0.16);
+    drawRoundedRectPath(ctx, 0, 0, width, height, el.borderRadius || 6);
+    ctx.fillStyle = el.borderColor || '#ffffff';
+    ctx.fill();
+
+    // 影をリセットして写真本体を描画
+    ctx.shadowColor = 'transparent';
+    ctx.shadowBlur = 0;
+
+    const photoX = pad;
+    const photoY = pad;
+    const photoW = Math.max(20, width - pad * 2);
+    const photoH = Math.max(20, height - pad - bottomPad);
+
+    ctx.save();
+    ctx.beginPath();
+    ctx.rect(photoX, photoY, photoW, photoH);
+    ctx.clip();
+    drawImageOrPlaceholder(ctx, img, el, photoX, photoY, photoW, photoH, isExport);
+    ctx.restore();
+
+    if (el.caption) {
+      ctx.fillStyle = '#334155';
+      ctx.font = `500 ${Math.round(Math.min(34, bottomPad * 0.45))}px "Yomogi", "Kiwi Maru", sans-serif`;
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.fillText(el.caption, width / 2, height - bottomPad / 2, width - pad * 2);
+    }
+    ctx.restore();
+    return;
+  }
+
+  // クリップ形状を作成
+  const buildClipPath = () => {
+    if (el.frameStyle === 'diagonal') {
+      const cut = Math.min(width, height) * 0.1;
+      ctx.beginPath();
+      ctx.moveTo(cut, 0);
+      ctx.lineTo(width, 0);
+      ctx.lineTo(width - cut, height);
+      ctx.lineTo(0, height);
+      ctx.closePath();
+    } else if (el.frameStyle === 'rounded' || el.frameStyle === 'rpg') {
+      drawRoundedRectPath(ctx, 0, 0, width, height, el.borderRadius);
+    } else {
+      ctx.beginPath();
+      ctx.rect(0, 0, width, height);
+      ctx.closePath();
+    }
+  };
+
+  // 影用の下地塗り
+  if (el.shadowEnabled) {
+    buildClipPath();
+    ctx.fillStyle = '#0f172a';
+    ctx.fill();
+    ctx.shadowColor = 'transparent';
+    ctx.shadowBlur = 0;
+  }
+
+  // クリッピングして写真描画
+  ctx.save();
+  buildClipPath();
+  ctx.clip();
+  drawImageOrPlaceholder(ctx, img, el, 0, 0, width, height, isExport);
+  ctx.restore();
+
+  // 枠線
+  if (el.borderWidth > 0 && el.frameStyle !== 'none') {
+    buildClipPath();
+    ctx.lineWidth = el.borderWidth;
+    ctx.strokeStyle = el.borderColor;
+    ctx.stroke();
+  }
+
+  // RPG風コーナー飾り
+  if (el.frameStyle === 'rpg') {
+    const corner = Math.min(34, width * 0.08, height * 0.08);
+    ctx.save();
+    ctx.strokeStyle = '#e0f2fe';
+    ctx.lineWidth = Math.max(3, el.borderWidth + 1);
+    const pad = 10;
+    // 左上
+    ctx.beginPath();
+    ctx.moveTo(pad, pad + corner);
+    ctx.lineTo(pad, pad);
+    ctx.lineTo(pad + corner, pad);
+    // 右上
+    ctx.moveTo(width - pad - corner, pad);
+    ctx.lineTo(width - pad, pad);
+    ctx.lineTo(width - pad, pad + corner);
+    // 左下
+    ctx.moveTo(pad, height - pad - corner);
+    ctx.lineTo(pad, height - pad);
+    ctx.lineTo(pad + corner, height - pad);
+    // 右下
+    ctx.moveTo(width - pad - corner, height - pad);
+    ctx.lineTo(width - pad, height - pad);
+    ctx.lineTo(width - pad, height - pad - corner);
+    ctx.stroke();
+    ctx.restore();
+  }
+
+  ctx.restore();
+}
+
+function drawImageOrPlaceholder(
+  ctx: CanvasRenderingContext2D,
+  img: HTMLImageElement | undefined,
+  el: ImageElement,
+  x: number,
+  y: number,
+  w: number,
+  h: number,
+  isExport: boolean
+) {
+  if (img && img.complete && img.naturalWidth > 0) {
+    ctx.save();
+    const filters: string[] = [];
+    if (el.brightness !== 100) filters.push(`brightness(${el.brightness}%)`);
+    if (el.contrast !== 100) filters.push(`contrast(${el.contrast}%)`);
+    if (el.blur > 0) filters.push(`blur(${el.blur}px)`);
+    if (filters.length > 0) ctx.filter = filters.join(' ');
+    drawCoverImage(ctx, img, x, y, w, h, el.cropZoom, el.cropX, el.cropY);
+    ctx.restore();
+    return;
+  }
+
+  // 未設定時のわかりやすいプレースホルダー
+  const grad = ctx.createLinearGradient(x, y, x + w, y + h);
+  grad.addColorStop(0, '#1e293b');
+  grad.addColorStop(1, '#334155');
+  ctx.fillStyle = grad;
+  ctx.fillRect(x, y, w, h);
+
+  // 星屑っぽい装飾
+  ctx.fillStyle = 'rgba(125, 211, 252, 0.16)';
+  for (let i = 0; i < 12; i++) {
+    const sx = x + ((i * 197) % Math.max(1, Math.floor(w)));
+    const sy = y + ((i * 131) % Math.max(1, Math.floor(h)));
+    ctx.beginPath();
+    ctx.arc(sx, sy, 2 + (i % 3), 0, Math.PI * 2);
+    ctx.fill();
+  }
+
+  if (!isExport) {
+    ctx.strokeStyle = 'rgba(148, 163, 184, 0.55)';
+    ctx.lineWidth = 3;
+    ctx.setLineDash([12, 10]);
+    ctx.strokeRect(x + 18, y + 18, Math.max(10, w - 36), Math.max(10, h - 36));
+    ctx.setLineDash([]);
+
+    const label = el.placeholderLabel || 'クリックしてスクショを追加';
+    const fontSize = Math.max(20, Math.min(34, Math.round(w * 0.036)));
+    ctx.fillStyle = '#e2e8f0';
+    ctx.font = `700 ${fontSize}px "Zen Kaku Gothic New", sans-serif`;
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.fillText('📷 スクリーンショット未設定', x + w / 2, y + h / 2 - fontSize * 0.7);
+    ctx.fillStyle = '#93c5fd';
+    ctx.font = `500 ${Math.round(fontSize * 0.78)}px "Zen Kaku Gothic New", sans-serif`;
+    ctx.fillText(label, x + w / 2, y + h / 2 + fontSize * 0.65, w - 60);
+  }
+}
+
+function buildRowsFromGuildInfo(info: GuildInfo): InfoRow[] {
+  const rows: InfoRow[] = [];
+  if (info.guildName) rows.push({ label: 'ギルド名', value: info.guildName });
+  if (info.guildId || info.guildLevel) {
+    const val = [info.guildId ? `ID: ${info.guildId}` : '', info.guildLevel].filter(Boolean).join('  /  ');
+    rows.push({ label: 'ID・Lv', value: val });
+  }
+  if (info.memberCount) rows.push({ label: '人数', value: info.memberCount });
+  if (info.activeHours) rows.push({ label: '活動時間', value: info.activeHours });
+  if (info.playstyle) rows.push({ label: '雰囲気', value: info.playstyle });
+  if (info.vcPolicy) rows.push({ label: 'VC環境', value: info.vcPolicy });
+  if (info.quota) rows.push({ label: 'ノルマ', value: info.quota });
+  return rows;
+}
+
+function buildRowsFromSsEventInfo(info: SsEventInfo): InfoRow[] {
+  const rows: InfoRow[] = [];
+  if (info.eventDate) rows.push({ label: '開催日時', value: info.eventDate });
+  if (info.location) rows.push({ label: '集合場所', value: info.location });
+  if (info.channel) rows.push({ label: 'チャンネル', value: info.channel });
+  if (info.dressCode) rows.push({ label: 'ドレスコード', value: info.dressCode });
+  if (info.schedule) {
+    const compact = info.schedule
+      .split('\n')
+      .map((s) => s.trim())
+      .filter(Boolean)
+      .join('  /  ');
+    rows.push({ label: 'タイムテーブル', value: compact });
+  }
+  if (info.hashtag) rows.push({ label: '指定タグ', value: info.hashtag });
+  if (info.host) rows.push({ label: '主催・連絡先', value: info.host });
+  return rows;
+}
+
+function drawChamferedRectPath(
+  ctx: CanvasRenderingContext2D,
+  x: number,
+  y: number,
+  w: number,
+  h: number,
+  cut: number
+) {
+  const c = Math.min(cut, w / 4, h / 4);
+  ctx.beginPath();
+  ctx.moveTo(x + c, y);
+  ctx.lineTo(x + w - c, y);
+  ctx.lineTo(x + w, y + c);
+  ctx.lineTo(x + w, y + h - c);
+  ctx.lineTo(x + w - c, y + h);
+  ctx.lineTo(x + c, y + h);
+  ctx.lineTo(x, y + h - c);
+  ctx.lineTo(x, y + c);
+  ctx.closePath();
+}
+
+function drawFourPointStar(ctx: CanvasRenderingContext2D, cx: number, cy: number, r: number) {
+  ctx.beginPath();
+  ctx.moveTo(cx, cy - r);
+  ctx.quadraticCurveTo(cx, cy, cx + r, cy);
+  ctx.quadraticCurveTo(cx, cy, cx, cy + r);
+  ctx.quadraticCurveTo(cx, cy, cx - r, cy);
+  ctx.quadraticCurveTo(cx, cy, cx, cy - r);
+  ctx.closePath();
+  ctx.fill();
+}
+
+function wrapSimpleText(ctx: CanvasRenderingContext2D, text: string, maxWidth: number): string[] {
+  const result: string[] = [];
+  for (const para of text.split('\n')) {
+    let line = '';
+    for (const ch of Array.from(para)) {
+      if (line && ctx.measureText(line + ch).width > maxWidth) {
+        result.push(line);
+        line = ch;
+      } else {
+        line += ch;
+      }
+    }
+    if (line) result.push(line);
+  }
+  return result;
+}
+
+function drawInfoCardElement(
+  ctx: CanvasRenderingContext2D,
+  el: InfoCardElement,
+  guildInfo: GuildInfo,
+  ssEventInfo: SsEventInfo
+) {
+  const { width, height } = el;
+  const theme = ((el.theme as string) === 'soft-pastel' ? 'cute-notebook' : el.theme) || 'rpg-dark';
+  const mode = el.cardMode ?? 'guild';
+  const pad = theme === 'fantasy-gold' || theme === 'wafu-scroll' ? 36 : 30;
+  const isTranslucent = el.bgOpacity <= 0.68;
+
+  ctx.save();
+
+  // 1. テーマごとのカード本体・背景装飾
+  if (theme === 'transparent-overlay') {
+    // 全面スクショの上に直接重ねるための繊細な透過ボックス
+    if (el.bgOpacity > 0) {
+      drawRoundedRectPath(ctx, 0, 0, width, height, el.borderRadius);
+      ctx.fillStyle = hexToRgba(el.bgColor, el.bgOpacity);
+      ctx.fill();
+
+      // うっすら上部ハイライト
+      ctx.save();
+      drawRoundedRectPath(ctx, 0, 0, width, height, el.borderRadius);
+      ctx.clip();
+      const sheen = ctx.createLinearGradient(0, 0, 0, height * 0.32);
+      sheen.addColorStop(0, 'rgba(255,255,255,0.16)');
+      sheen.addColorStop(1, 'rgba(255,255,255,0)');
+      ctx.fillStyle = sheen;
+      ctx.fillRect(0, 0, width, height * 0.32);
+      ctx.restore();
+
+      drawRoundedRectPath(ctx, 0, 0, width, height, el.borderRadius);
+      ctx.lineWidth = 2;
+      ctx.strokeStyle = hexToRgba(el.borderColor, 0.45);
+      ctx.stroke();
+    }
+  } else if (theme === 'pop-comic') {
+    // ネオブルータリズム・ポップチラシ風：くっきりオフセット影＋極太黒枠
+    drawRoundedRectPath(ctx, 10, 10, width - 10, height - 10, el.borderRadius);
+    ctx.fillStyle = el.borderColor || '#0f172a';
+    ctx.fill();
+
+    drawRoundedRectPath(ctx, 0, 0, width - 10, height - 10, el.borderRadius);
+    ctx.fillStyle = hexToRgba(el.bgColor, el.bgOpacity);
+    ctx.fill();
+
+    // 上部のポップな斜めストライプ見出し帯
+    ctx.save();
+    drawRoundedRectPath(ctx, 0, 0, width - 10, height - 10, el.borderRadius);
+    ctx.clip();
+    const headerH = Math.round(el.fontSize * 2.2) + 22;
+    ctx.fillStyle = el.accentColor;
+    ctx.fillRect(0, 0, width - 10, headerH);
+    ctx.fillStyle = 'rgba(255,255,255,0.16)';
+    for (let sx = -headerH; sx < width; sx += 36) {
+      ctx.beginPath();
+      ctx.moveTo(sx, 0);
+      ctx.lineTo(sx + 16, 0);
+      ctx.lineTo(sx - 12, headerH);
+      ctx.lineTo(sx - 28, headerH);
+      ctx.closePath();
+      ctx.fill();
+    }
+    ctx.restore();
+
+    drawRoundedRectPath(ctx, 0, 0, width - 10, height - 10, el.borderRadius);
+    ctx.lineWidth = 5;
+    ctx.strokeStyle = el.borderColor || '#0f172a';
+    ctx.stroke();
+  } else if (theme === 'cute-notebook') {
+    // かわいいマステ＆方眼ノート風
+    ctx.shadowColor = 'rgba(100, 116, 139, 0.25)';
+    ctx.shadowBlur = 20;
+    ctx.shadowOffsetX = 0;
+    ctx.shadowOffsetY = 8;
+
+    drawRoundedRectPath(ctx, 0, 10, width, height - 10, el.borderRadius);
+    ctx.fillStyle = hexToRgba(el.bgColor, el.bgOpacity);
+    ctx.fill();
+    ctx.shadowColor = 'transparent';
+    ctx.shadowBlur = 0;
+
+    // 淡い方眼ライン
+    ctx.save();
+    drawRoundedRectPath(ctx, 0, 10, width, height - 10, el.borderRadius);
+    ctx.clip();
+    ctx.strokeStyle = hexToRgba(el.accentColor, 0.1);
+    ctx.lineWidth = 1;
+    const grid = 28;
+    for (let gx = grid; gx < width; gx += grid) {
+      ctx.beginPath();
+      ctx.moveTo(gx, 10);
+      ctx.lineTo(gx, height);
+      ctx.stroke();
+    }
+    for (let gy = 10 + grid; gy < height; gy += grid) {
+      ctx.beginPath();
+      ctx.moveTo(0, gy);
+      ctx.lineTo(width, gy);
+      ctx.stroke();
+    }
+    ctx.restore();
+
+    // ステッチ風点線枠
+    drawRoundedRectPath(ctx, 0, 10, width, height - 10, el.borderRadius);
+    ctx.lineWidth = 3;
+    ctx.strokeStyle = el.borderColor;
+    ctx.stroke();
+
+    ctx.save();
+    drawRoundedRectPath(ctx, 10, 20, width - 20, height - 30, Math.max(6, el.borderRadius - 8));
+    ctx.setLineDash([7, 7]);
+    ctx.lineWidth = 1.8;
+    ctx.strokeStyle = hexToRgba(el.accentColor, 0.4);
+    ctx.stroke();
+    ctx.restore();
+
+    // 上部マスキングテープ2本
+    const drawTape = (tx: number, ty: number, angleDeg: number, color: string) => {
+      ctx.save();
+      ctx.translate(tx, ty);
+      ctx.rotate((angleDeg * Math.PI) / 180);
+      ctx.fillStyle = hexToRgba(color, 0.55);
+      ctx.fillRect(-62, -13, 124, 26);
+      ctx.fillStyle = 'rgba(255,255,255,0.35)';
+      for (let i = -50; i <= 50; i += 20) {
+        ctx.beginPath();
+        ctx.arc(i, 0, 3, 0, Math.PI * 2);
+        ctx.fill();
+      }
+      ctx.restore();
+    };
+    drawTape(width * 0.22, 12, -5, el.accentColor);
+    drawTape(width * 0.78, 12, 4, '#38bdf8');
+  } else if (theme === 'wafu-scroll') {
+    // 和モダン・和紙＆二重金縁額縁
+    ctx.shadowColor = 'rgba(28, 25, 23, 0.32)';
+    ctx.shadowBlur = 22;
+    ctx.shadowOffsetY = 8;
+    drawRoundedRectPath(ctx, 0, 0, width, height, el.borderRadius);
+    ctx.fillStyle = hexToRgba(el.bgColor, el.bgOpacity);
+    ctx.fill();
+    ctx.shadowColor = 'transparent';
+    ctx.shadowBlur = 0;
+
+    // 外枠＋内枠の二重金茶線
+    drawRoundedRectPath(ctx, 0, 0, width, height, el.borderRadius);
+    ctx.lineWidth = 4;
+    ctx.strokeStyle = el.borderColor;
+    ctx.stroke();
+
+    ctx.strokeStyle = hexToRgba(el.borderColor, 0.65);
+    ctx.lineWidth = 1.5;
+    ctx.strokeRect(12, 12, width - 24, height - 24);
+
+    // 四隅の和風菱飾り
+    ctx.fillStyle = el.accentColor;
+    const corners = [
+      [12, 12],
+      [width - 12, 12],
+      [12, height - 12],
+      [width - 12, height - 12],
+    ];
+    for (const [cx, cy] of corners) {
+      ctx.beginPath();
+      ctx.moveTo(cx, cy - 7);
+      ctx.lineTo(cx + 7, cy);
+      ctx.lineTo(cx, cy + 7);
+      ctx.lineTo(cx - 7, cy);
+      ctx.closePath();
+      ctx.fill();
+    }
+  } else if (theme === 'fantasy-gold') {
+    // 星詠みアンティーク金枠
+    ctx.shadowColor = 'rgba(2, 6, 23, 0.45)';
+    ctx.shadowBlur = 26;
+    ctx.shadowOffsetY = 10;
+    drawRoundedRectPath(ctx, 0, 0, width, height, el.borderRadius);
+    ctx.fillStyle = hexToRgba(el.bgColor, el.bgOpacity);
+    ctx.fill();
+    ctx.shadowColor = 'transparent';
+    ctx.shadowBlur = 0;
+
+    drawRoundedRectPath(ctx, 0, 0, width, height, el.borderRadius);
+    ctx.lineWidth = 3.5;
+    ctx.strokeStyle = el.borderColor;
+    ctx.stroke();
+
+    drawRoundedRectPath(ctx, 11, 11, width - 22, height - 22, Math.max(4, el.borderRadius - 4));
+    ctx.lineWidth = 1.5;
+    ctx.strokeStyle = hexToRgba(el.accentColor, 0.6);
+    ctx.stroke();
+
+    // 四隅の四芒星オーナメント
+    ctx.fillStyle = el.accentColor;
+    drawFourPointStar(ctx, 20, 20, 9);
+    drawFourPointStar(ctx, width - 20, 20, 9);
+    drawFourPointStar(ctx, 20, height - 20, 9);
+    drawFourPointStar(ctx, width - 20, height - 20, 9);
+  } else if (theme === 'magazine-editorial') {
+    // おしゃれ雑誌・エディトリアル風
+    ctx.shadowColor = 'rgba(15, 23, 42, 0.18)';
+    ctx.shadowBlur = 24;
+    ctx.shadowOffsetY = 8;
+    drawRoundedRectPath(ctx, 0, 0, width, height, el.borderRadius);
+    ctx.fillStyle = hexToRgba(el.bgColor, el.bgOpacity);
+    ctx.fill();
+    ctx.shadowColor = 'transparent';
+    ctx.shadowBlur = 0;
+
+    // 左端の極太エディトリアルバー
+    ctx.fillStyle = el.accentColor;
+    ctx.fillRect(0, 0, 12, height);
+
+    ctx.lineWidth = 1.5;
+    ctx.strokeStyle = hexToRgba(el.borderColor, 0.8);
+    ctx.strokeRect(0, 0, width, height);
+  } else if (theme === 'neon-cyber') {
+    // 斜め面取りサイバーHUDフレーム
+    ctx.shadowColor = hexToRgba(el.accentColor, 0.38);
+    ctx.shadowBlur = 24;
+    drawChamferedRectPath(ctx, 0, 0, width, height, 28);
+    ctx.fillStyle = hexToRgba(el.bgColor, el.bgOpacity);
+    ctx.fill();
+    ctx.shadowColor = 'transparent';
+    ctx.shadowBlur = 0;
+
+    drawChamferedRectPath(ctx, 0, 0, width, height, 28);
+    ctx.lineWidth = 3;
+    ctx.strokeStyle = el.borderColor;
+    ctx.stroke();
+
+    // サイバー装飾アクセントバー
+    ctx.fillStyle = el.accentColor;
+    ctx.fillRect(36, 0, Math.min(180, width * 0.25), 7);
+    ctx.fillRect(width - Math.min(140, width * 0.2) - 36, height - 7, Math.min(140, width * 0.2), 7);
+  } else if (theme === 'glass-light') {
+    // 透明感クリア・すりガラス風
+    ctx.shadowColor = 'rgba(15, 23, 42, 0.18)';
+    ctx.shadowBlur = 26;
+    ctx.shadowOffsetY = 10;
+    drawRoundedRectPath(ctx, 0, 0, width, height, el.borderRadius);
+    ctx.fillStyle = hexToRgba(el.bgColor, el.bgOpacity);
+    ctx.fill();
+    ctx.shadowColor = 'transparent';
+    ctx.shadowBlur = 0;
+
+    // ガラスの上部ハイライト
+    ctx.save();
+    drawRoundedRectPath(ctx, 0, 0, width, height, el.borderRadius);
+    ctx.clip();
+    const gloss = ctx.createLinearGradient(0, 0, 0, height * 0.35);
+    gloss.addColorStop(0, 'rgba(255,255,255,0.45)');
+    gloss.addColorStop(1, 'rgba(255,255,255,0)');
+    ctx.fillStyle = gloss;
+    ctx.fillRect(0, 0, width, height * 0.35);
+    ctx.restore();
+
+    drawRoundedRectPath(ctx, 0, 0, width, height, el.borderRadius);
+    ctx.lineWidth = 2.5;
+    ctx.strokeStyle = hexToRgba(el.borderColor, 0.85);
+    ctx.stroke();
+  } else {
+    // 王道RPGステータス風（rpg-dark）
+    ctx.shadowColor = 'rgba(2, 6, 23, 0.35)';
+    ctx.shadowBlur = 24;
+    ctx.shadowOffsetX = 0;
+    ctx.shadowOffsetY = 8;
+
+    drawRoundedRectPath(ctx, 0, 0, width, height, el.borderRadius);
+    ctx.fillStyle = hexToRgba(el.bgColor, el.bgOpacity);
+    ctx.fill();
+    ctx.shadowColor = 'transparent';
+    ctx.shadowBlur = 0;
+
+    ctx.lineWidth = 3;
+    ctx.strokeStyle = hexToRgba(el.borderColor, 0.85);
+    ctx.stroke();
+
+    ctx.save();
+    drawRoundedRectPath(ctx, 0, 0, width, height, el.borderRadius);
+    ctx.clip();
+    ctx.fillStyle = el.accentColor;
+    ctx.fillRect(0, 0, width, 8);
+    ctx.restore();
+  }
+
+  let cursorY = theme === 'cute-notebook' ? pad + 20 : pad + 10;
+  const contentLeft = theme === 'magazine-editorial' ? pad + 14 : pad;
+  const contentRight = theme === 'pop-comic' ? width - pad - 10 : width - pad;
+  const contentWidth = Math.max(160, contentRight - contentLeft);
+
+  // 透過ボックス上で文字が写真に埋もれないよう、背景が薄い時は自動でソフトな影を付与
+  const applyReadableTextShadow = () => {
+    if (!isTranslucent) return;
+    ctx.shadowColor = 'rgba(2, 6, 23, 0.78)';
+    ctx.shadowBlur = 8;
+    ctx.shadowOffsetX = 0;
+    ctx.shadowOffsetY = 2;
+  };
+  const clearTextShadow = () => {
+    ctx.shadowColor = 'transparent';
+    ctx.shadowBlur = 0;
+    ctx.shadowOffsetX = 0;
+    ctx.shadowOffsetY = 0;
+  };
+
+  // 2. 見出しタイトル描画（テーマ別アレンジ）
+  if (el.title) {
+    applyReadableTextShadow();
+    if (theme === 'pop-comic') {
+      ctx.fillStyle = '#ffffff';
+      ctx.font = `800 ${Math.round(el.fontSize * 1.18)}px "${el.fontFamily}", "M PLUS Rounded 1c", sans-serif`;
+      ctx.textAlign = 'left';
+      ctx.textBaseline = 'top';
+      ctx.fillText(`★ ${el.title}`, contentLeft, 16, contentWidth);
+      cursorY = Math.round(el.fontSize * 2.2) + 38;
+    } else if (theme === 'magazine-editorial') {
+      ctx.fillStyle = el.accentColor;
+      ctx.font = `800 ${Math.round(el.fontSize * 0.65)}px "Montserrat", sans-serif`;
+      ctx.textAlign = 'left';
+      ctx.textBaseline = 'top';
+      ctx.fillText(mode === 'ss-event' ? 'EVENT INFORMATION' : 'FEATURE / PROFILE', contentLeft, cursorY - 6);
+      cursorY += Math.round(el.fontSize * 0.9);
+      ctx.fillStyle = el.textColor;
+      ctx.font = `900 ${Math.round(el.fontSize * 1.25)}px "${el.fontFamily}", sans-serif`;
+      ctx.fillText(el.title, contentLeft, cursorY, contentWidth);
+      cursorY += Math.round(el.fontSize * 1.6);
+      ctx.fillStyle = el.textColor;
+      ctx.fillRect(contentLeft, cursorY, contentWidth, 3);
+      cursorY += 18;
+    } else if (theme === 'wafu-scroll') {
+      // 朱印風マーク＋明朝タイトル
+      const stampSize = Math.round(el.fontSize * 1.2);
+      drawRoundedRectPath(ctx, contentLeft, cursorY - 2, stampSize, stampSize, 4);
+      ctx.fillStyle = el.accentColor;
+      ctx.fill();
+      ctx.fillStyle = '#ffffff';
+      ctx.font = `700 ${Math.round(stampSize * 0.62)}px "Shippori Mincho", serif`;
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.fillText(mode === 'ss-event' ? '撮' : '募', contentLeft + stampSize / 2, cursorY - 2 + stampSize / 2);
+
+      ctx.fillStyle = el.textColor;
+      ctx.font = `800 ${Math.round(el.fontSize * 1.18)}px "${el.fontFamily}", "Shippori Mincho", serif`;
+      ctx.textAlign = 'left';
+      ctx.textBaseline = 'top';
+      ctx.fillText(el.title, contentLeft + stampSize + 14, cursorY, contentWidth - stampSize - 14);
+      cursorY += Math.round(el.fontSize * 1.65);
+
+      ctx.strokeStyle = hexToRgba(el.borderColor, 0.55);
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.moveTo(contentLeft, cursorY);
+      ctx.lineTo(contentRight, cursorY);
+      ctx.stroke();
+      cursorY += 18;
+    } else if (theme === 'fantasy-gold') {
+      ctx.fillStyle = el.accentColor;
+      ctx.font = `800 ${Math.round(el.fontSize * 1.18)}px "${el.fontFamily}", "Kaisei Decol", serif`;
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'top';
+      ctx.fillText(el.title, contentLeft + contentWidth / 2, cursorY, contentWidth);
+      cursorY += Math.round(el.fontSize * 1.6);
+
+      // 中央に星を配したゴールド区切り線
+      const midX = contentLeft + contentWidth / 2;
+      ctx.strokeStyle = hexToRgba(el.accentColor, 0.55);
+      ctx.lineWidth = 1.8;
+      ctx.beginPath();
+      ctx.moveTo(contentLeft, cursorY);
+      ctx.lineTo(midX - 18, cursorY);
+      ctx.moveTo(midX + 18, cursorY);
+      ctx.lineTo(contentRight, cursorY);
+      ctx.stroke();
+      ctx.fillStyle = el.accentColor;
+      drawFourPointStar(ctx, midX, cursorY, 8);
+      cursorY += 20;
+    } else if (theme === 'cute-notebook') {
+      ctx.fillStyle = el.accentColor;
+      ctx.font = `800 ${Math.round(el.fontSize * 1.15)}px "${el.fontFamily}", "Kiwi Maru", sans-serif`;
+      ctx.textAlign = 'left';
+      ctx.textBaseline = 'top';
+      ctx.fillText(`✿ ${el.title}`, contentLeft, cursorY, contentWidth);
+      cursorY += Math.round(el.fontSize * 1.55);
+
+      ctx.save();
+      ctx.strokeStyle = hexToRgba(el.accentColor, 0.45);
+      ctx.lineWidth = 2;
+      ctx.setLineDash([6, 6]);
+      ctx.beginPath();
+      ctx.moveTo(contentLeft, cursorY);
+      ctx.lineTo(contentRight, cursorY);
+      ctx.stroke();
+      ctx.restore();
+      cursorY += 18;
+    } else {
+      ctx.fillStyle = el.accentColor;
+      ctx.font = `800 ${Math.round(el.fontSize * 1.15)}px "${el.fontFamily}", "Zen Kaku Gothic New", sans-serif`;
+      ctx.textAlign = 'left';
+      ctx.textBaseline = 'top';
+      const prefix = theme === 'neon-cyber' ? '// ' : '✦ ';
+      ctx.fillText(`${prefix}${el.title}`, contentLeft, cursorY, contentWidth);
+      cursorY += Math.round(el.fontSize * 1.6);
+
+      ctx.strokeStyle = hexToRgba(el.accentColor, 0.35);
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.moveTo(contentLeft, cursorY);
+      ctx.lineTo(contentRight, cursorY);
+      ctx.stroke();
+      cursorY += 18;
+    }
+    clearTextShadow();
+  }
+
+  // 3. 項目行の描画
+  const rows = el.syncWithGuildInfo
+    ? mode === 'ss-event'
+      ? buildRowsFromSsEventInfo(ssEventInfo)
+      : buildRowsFromGuildInfo(guildInfo)
+    : el.customRows;
+
+  const labelW = Math.min(186, contentWidth * 0.27);
+  const rowFont = el.fontSize;
+  const rowLineH = Math.round(rowFont * 1.38);
+  const valX = contentLeft + labelW + 18;
+  const valMaxW = Math.max(120, contentRight - valX);
+
+  for (const row of rows) {
+    if (cursorY > height - 44) break;
+    const pillH = Math.round(rowFont * 1.42);
+
+    if (theme === 'pop-comic') {
+      drawRoundedRectPath(ctx, contentLeft, cursorY - 2, labelW, pillH, 8);
+      ctx.fillStyle = el.accentColor;
+      ctx.fill();
+      ctx.lineWidth = 2.5;
+      ctx.strokeStyle = '#0f172a';
+      ctx.stroke();
+
+      ctx.fillStyle = '#ffffff';
+      ctx.font = `800 ${Math.round(rowFont * 0.8)}px "${el.fontFamily}", sans-serif`;
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.fillText(row.label, contentLeft + labelW / 2, cursorY - 2 + pillH / 2, labelW - 12);
+    } else if (theme === 'magazine-editorial') {
+      ctx.fillStyle = el.accentColor;
+      ctx.font = `800 ${Math.round(rowFont * 0.8)}px "${el.fontFamily}", sans-serif`;
+      ctx.textAlign = 'left';
+      ctx.textBaseline = 'top';
+      ctx.fillText(row.label, contentLeft, cursorY + 4, labelW);
+    } else if (theme === 'cute-notebook') {
+      drawRoundedRectPath(ctx, contentLeft, cursorY - 2, labelW, pillH, pillH / 2);
+      ctx.fillStyle = hexToRgba(el.accentColor, 0.14);
+      ctx.fill();
+      ctx.fillStyle = el.accentColor;
+      ctx.font = `700 ${Math.round(rowFont * 0.8)}px "${el.fontFamily}", sans-serif`;
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.fillText(`♡ ${row.label}`, contentLeft + labelW / 2, cursorY - 2 + pillH / 2, labelW - 10);
+    } else if (theme === 'wafu-scroll') {
+      ctx.fillStyle = el.accentColor;
+      ctx.fillRect(contentLeft, cursorY + 3, 5, pillH - 8);
+      ctx.fillStyle = el.accentColor;
+      ctx.font = `700 ${Math.round(rowFont * 0.84)}px "${el.fontFamily}", serif`;
+      ctx.textAlign = 'left';
+      ctx.textBaseline = 'middle';
+      ctx.fillText(row.label, contentLeft + 14, cursorY - 2 + pillH / 2, labelW - 16);
+    } else {
+      drawRoundedRectPath(ctx, contentLeft, cursorY - 2, labelW, pillH, theme === 'neon-cyber' ? 4 : 8);
+      ctx.fillStyle = hexToRgba(el.accentColor, 0.18);
+      ctx.fill();
+      ctx.strokeStyle = hexToRgba(el.accentColor, 0.45);
+      ctx.lineWidth = 1.5;
+      ctx.stroke();
+
+      ctx.fillStyle = el.accentColor;
+      ctx.font = `700 ${Math.round(rowFont * 0.82)}px "${el.fontFamily}", sans-serif`;
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.fillText(row.label, contentLeft + labelW / 2, cursorY - 2 + pillH / 2, labelW - 12);
+    }
+
+    // 値テキスト
+    applyReadableTextShadow();
+    ctx.fillStyle = el.textColor;
+    ctx.font = `700 ${rowFont}px "${el.fontFamily}", sans-serif`;
+    ctx.textAlign = 'left';
+    ctx.textBaseline = 'top';
+    const wrapped = wrapSimpleText(ctx, row.value, valMaxW);
+    wrapped.slice(0, 2).forEach((line, idx) => {
+      ctx.fillText(line, valX, cursorY + 2 + idx * rowLineH, valMaxW);
+    });
+    clearTextShadow();
+
+    const rowAdvance = Math.max(pillH, wrapped.slice(0, 2).length * rowLineH) + 12;
+
+    // 雑誌風・和風は繊細な下線区切り
+    if (theme === 'magazine-editorial' || theme === 'wafu-scroll') {
+      ctx.strokeStyle = hexToRgba(el.textColor, 0.12);
+      ctx.lineWidth = 1;
+      ctx.beginPath();
+      ctx.moveTo(contentLeft, cursorY + rowAdvance - 6);
+      ctx.lineTo(contentRight, cursorY + rowAdvance - 6);
+      ctx.stroke();
+    }
+
+    cursorY += rowAdvance;
+  }
+
+  // 4. タグ群（ギルド活動 または SS集会マナー・注意事項）
+  const tagsList = mode === 'ss-event' ? ssEventInfo.notes : guildInfo.activities;
+  const tagsTitle = mode === 'ss-event' ? '参加にあたって・ご案内' : '主なギルド活動';
+  if (el.showActivities && tagsList.length > 0 && cursorY < height - 58) {
+    cursorY += 4;
+    ctx.fillStyle = hexToRgba(el.textColor, 0.72);
+    ctx.font = `700 ${Math.round(rowFont * 0.76)}px "${el.fontFamily}", sans-serif`;
+    ctx.textAlign = 'left';
+    ctx.textBaseline = 'top';
+    ctx.fillText(tagsTitle, contentLeft, cursorY);
+    cursorY += Math.round(rowFont * 1.05);
+
+    let tagX = contentLeft;
+    const tagFont = Math.round(rowFont * 0.74);
+    const tagH = Math.round(tagFont * 1.72);
+    ctx.font = `700 ${tagFont}px "${el.fontFamily}", sans-serif`;
+
+    for (const tag of tagsList) {
+      const tw = ctx.measureText(tag).width + 26;
+      if (tagX + tw > contentRight) {
+        tagX = contentLeft;
+        cursorY += tagH + 8;
+      }
+      if (cursorY + tagH > height - 26) break;
+
+      const tagRadius = theme === 'wafu-scroll' || theme === 'neon-cyber' ? 4 : tagH / 2;
+      drawRoundedRectPath(ctx, tagX, cursorY, tw, tagH, tagRadius);
+      ctx.fillStyle =
+        theme === 'pop-comic' ? '#fef08a' : hexToRgba(el.accentColor, 0.18);
+      ctx.fill();
+      ctx.strokeStyle =
+        theme === 'pop-comic' ? '#0f172a' : hexToRgba(el.accentColor, 0.65);
+      ctx.lineWidth = theme === 'pop-comic' ? 2 : 1.5;
+      ctx.stroke();
+
+      ctx.fillStyle = theme === 'pop-comic' ? '#0f172a' : el.textColor;
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.fillText(tag, tagX + tw / 2, cursorY + tagH / 2);
+      tagX += tw + 10;
+    }
+    cursorY += tagH + 14;
+  }
+
+  // 5. ひとことメッセージ
+  const msgText = mode === 'ss-event' ? ssEventInfo.message : guildInfo.message;
+  if (el.showMessage && msgText && cursorY < height - 52) {
+    const boxH = Math.max(52, height - cursorY - pad + 4);
+    drawRoundedRectPath(ctx, contentLeft, cursorY, contentWidth, boxH, theme === 'wafu-scroll' ? 4 : 12);
+    ctx.fillStyle = hexToRgba(el.accentColor, 0.11);
+    ctx.fill();
+    if (theme === 'pop-comic') {
+      ctx.lineWidth = 2;
+      ctx.strokeStyle = '#0f172a';
+      ctx.stroke();
+    }
+
+    ctx.fillStyle = el.textColor;
+    applyReadableTextShadow();
+    const msgFont = Math.round(rowFont * 0.84);
+    ctx.font = `500 ${msgFont}px "${el.fontFamily}", sans-serif`;
+    ctx.textAlign = 'left';
+    ctx.textBaseline = 'top';
+    const msgLines = wrapSimpleText(ctx, msgText, contentWidth - 28);
+    const msgLineH = Math.round(msgFont * 1.45);
+    msgLines.forEach((line, idx) => {
+      if (cursorY + 12 + idx * msgLineH < height - pad) {
+        ctx.fillText(line, contentLeft + 14, cursorY + 12 + idx * msgLineH);
+      }
+    });
+    clearTextShadow();
+  }
+
+  ctx.restore();
+}
+
+function drawBadgeElement(ctx: CanvasRenderingContext2D, el: BadgeElement) {
+  const { width, height } = el;
+  ctx.save();
+  ctx.shadowColor = 'rgba(15, 23, 42, 0.35)';
+  ctx.shadowBlur = 12;
+  ctx.shadowOffsetX = 0;
+  ctx.shadowOffsetY = 4;
+
+  if (el.shape === 'pill') {
+    drawRoundedRectPath(ctx, 0, 0, width, height, height / 2);
+  } else if (el.shape === 'tag') {
+    const notch = Math.min(24, height * 0.38);
+    ctx.beginPath();
+    ctx.moveTo(notch, 0);
+    ctx.lineTo(width, 0);
+    ctx.lineTo(width, height);
+    ctx.lineTo(notch, height);
+    ctx.lineTo(0, height / 2);
+    ctx.closePath();
+  } else if (el.shape === 'ribbon') {
+    const cut = Math.min(20, width * 0.08);
+    ctx.beginPath();
+    ctx.moveTo(0, 0);
+    ctx.lineTo(width, 0);
+    ctx.lineTo(width - cut, height / 2);
+    ctx.lineTo(width, height);
+    ctx.lineTo(0, height);
+    ctx.lineTo(cut, height / 2);
+    ctx.closePath();
+  } else {
+    ctx.beginPath();
+    ctx.moveTo(width / 2, 0);
+    ctx.lineTo(width, height / 2);
+    ctx.lineTo(width / 2, height);
+    ctx.lineTo(0, height / 2);
+    ctx.closePath();
+  }
+
+  ctx.fillStyle = el.bgColor;
+  ctx.fill();
+  ctx.shadowColor = 'transparent';
+  ctx.shadowBlur = 0;
+
+  if (el.borderWidth > 0) {
+    ctx.lineWidth = el.borderWidth;
+    ctx.strokeStyle = el.borderColor;
+    ctx.stroke();
+  }
+
+  ctx.fillStyle = el.textColor;
+  ctx.font = `700 ${el.fontSize}px "${el.fontFamily}", "M PLUS Rounded 1c", sans-serif`;
+  ctx.textAlign = 'center';
+  ctx.textBaseline = 'middle';
+  ctx.fillText(el.text, width / 2, height / 2 + 1, width - 32);
+
+  ctx.restore();
+}
+
+function drawShapeElement(ctx: CanvasRenderingContext2D, el: ShapeElement) {
+  const { width, height } = el;
+  ctx.save();
+
+  if (el.shapeKind === 'rect') {
+    drawRoundedRectPath(ctx, 0, 0, width, height, el.borderRadius);
+    if (el.fillOpacity > 0) {
+      ctx.fillStyle = hexToRgba(el.fillColor, el.fillOpacity);
+      ctx.fill();
+    }
+    if (el.strokeWidth > 0) {
+      ctx.lineWidth = el.strokeWidth;
+      ctx.strokeStyle = el.strokeColor;
+      ctx.stroke();
+    }
+  } else if (el.shapeKind === 'line') {
+    ctx.strokeStyle = el.strokeColor;
+    ctx.lineWidth = Math.max(2, el.strokeWidth);
+    ctx.beginPath();
+    ctx.moveTo(0, height / 2);
+    ctx.lineTo(width, height / 2);
+    ctx.stroke();
+  } else if (el.shapeKind === 'star-divider') {
+    const midY = height / 2;
+    const midX = width / 2;
+    const starR = Math.min(14, height * 0.45);
+    const gradL = ctx.createLinearGradient(0, midY, midX - 24, midY);
+    gradL.addColorStop(0, hexToRgba(el.strokeColor, 0));
+    gradL.addColorStop(1, el.strokeColor);
+    ctx.strokeStyle = gradL;
+    ctx.lineWidth = Math.max(2, el.strokeWidth);
+    ctx.beginPath();
+    ctx.moveTo(0, midY);
+    ctx.lineTo(midX - 26, midY);
+    ctx.stroke();
+
+    const gradR = ctx.createLinearGradient(midX + 24, midY, width, midY);
+    gradR.addColorStop(0, el.strokeColor);
+    gradR.addColorStop(1, hexToRgba(el.strokeColor, 0));
+    ctx.strokeStyle = gradR;
+    ctx.beginPath();
+    ctx.moveTo(midX + 26, midY);
+    ctx.lineTo(width, midY);
+    ctx.stroke();
+
+    // 中央の星（四芒星）
+    ctx.fillStyle = el.fillColor;
+    ctx.beginPath();
+    ctx.moveTo(midX, midY - starR);
+    ctx.quadraticCurveTo(midX, midY, midX + starR, midY);
+    ctx.quadraticCurveTo(midX, midY, midX, midY + starR);
+    ctx.quadraticCurveTo(midX, midY, midX - starR, midY);
+    ctx.quadraticCurveTo(midX, midY, midX, midY - starR);
+    ctx.closePath();
+    ctx.fill();
+  } else if (el.shapeKind === 'corner-frame') {
+    const len = Math.min(54, width * 0.08, height * 0.12);
+    ctx.strokeStyle = el.strokeColor;
+    ctx.lineWidth = Math.max(2, el.strokeWidth);
+    // 薄い全体線
+    ctx.save();
+    ctx.globalAlpha *= 0.35;
+    ctx.strokeRect(0, 0, width, height);
+    ctx.restore();
+
+    // 四隅の強調L字
+    ctx.lineWidth = Math.max(4, el.strokeWidth + 1.5);
+    ctx.beginPath();
+    ctx.moveTo(0, len);
+    ctx.lineTo(0, 0);
+    ctx.lineTo(len, 0);
+    ctx.moveTo(width - len, 0);
+    ctx.lineTo(width, 0);
+    ctx.lineTo(width, len);
+    ctx.moveTo(0, height - len);
+    ctx.lineTo(0, height);
+    ctx.lineTo(len, height);
+    ctx.moveTo(width - len, height);
+    ctx.lineTo(width, height);
+    ctx.lineTo(width, height - len);
+    ctx.stroke();
+  }
+
+  ctx.restore();
+}
+
+function drawEffectOverlay(
+  ctx: CanvasRenderingContext2D,
+  effect: EffectOverlayType | undefined,
+  width: number,
+  height: number
+) {
+  if (!effect || effect === 'none') return;
+  ctx.save();
+
+  // 決定論的シードで毎回同じ美しい配置を描画（プレビューとPNG出力が100%一致）
+  const pseudoRand = (n: number) => {
+    const x = Math.sin(n * 127.1 + 311.7) * 43758.5453123;
+    return x - Math.floor(x);
+  };
+
+  if (effect === 'snow') {
+    const count = 85;
+    for (let i = 0; i < count; i++) {
+      const px = pseudoRand(i * 3 + 1) * width;
+      const py = pseudoRand(i * 3 + 2) * height;
+      const r = 1.6 + pseudoRand(i * 3 + 3) * 5.2;
+      const alpha = 0.25 + pseudoRand(i * 5 + 7) * 0.65;
+      ctx.fillStyle = `rgba(255, 255, 255, ${alpha.toFixed(2)})`;
+      ctx.beginPath();
+      ctx.arc(px, py, r, 0, Math.PI * 2);
+      ctx.fill();
+    }
+    // さりげないクロス光点
+    ctx.strokeStyle = 'rgba(255, 255, 255, 0.72)';
+    ctx.lineWidth = 1.8;
+    for (let i = 0; i < 10; i++) {
+      const px = pseudoRand(i * 11 + 19) * width;
+      const py = pseudoRand(i * 11 + 23) * height;
+      const arm = 6 + pseudoRand(i * 11 + 29) * 10;
+      ctx.beginPath();
+      ctx.moveTo(px - arm, py);
+      ctx.lineTo(px + arm, py);
+      ctx.moveTo(px, py - arm);
+      ctx.lineTo(px, py + arm);
+      ctx.stroke();
+    }
+  } else if (effect === 'sparkles') {
+    const count = 48;
+    for (let i = 0; i < count; i++) {
+      const px = pseudoRand(i * 7 + 1) * width;
+      const py = pseudoRand(i * 7 + 2) * height;
+      const r = 3 + pseudoRand(i * 7 + 3) * 11;
+      const alpha = 0.35 + pseudoRand(i * 7 + 4) * 0.6;
+      const isGold = i % 3 === 0;
+      ctx.fillStyle = isGold
+        ? `rgba(254, 240, 138, ${alpha.toFixed(2)})`
+        : `rgba(186, 230, 253, ${alpha.toFixed(2)})`;
+      drawFourPointStar(ctx, px, py, r);
+    }
+  } else if (effect === 'petals') {
+    const count = 42;
+    for (let i = 0; i < count; i++) {
+      const px = pseudoRand(i * 9 + 1) * width;
+      const py = pseudoRand(i * 9 + 2) * height;
+      const rx = 5 + pseudoRand(i * 9 + 3) * 8;
+      const ry = rx * 0.55;
+      const rot = pseudoRand(i * 9 + 4) * Math.PI * 2;
+      const alpha = 0.32 + pseudoRand(i * 9 + 5) * 0.45;
+      ctx.save();
+      ctx.translate(px, py);
+      ctx.rotate(rot);
+      ctx.fillStyle = `rgba(251, 207, 232, ${alpha.toFixed(2)})`;
+      ctx.beginPath();
+      ctx.ellipse(0, 0, rx, ry, 0, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.restore();
+    }
+  }
+
+  ctx.restore();
+}
+
+function drawWatermarkOverlay(
+  ctx: CanvasRenderingContext2D,
+  watermark: WatermarkConfig | undefined,
+  width: number,
+  height: number
+) {
+  if (!watermark || watermark.style === 'none' || !watermark.text.trim()) return;
+  const text = watermark.text.trim();
+  const alpha = Math.max(0.05, Math.min(0.85, watermark.opacity));
+
+  ctx.save();
+  if (watermark.style === 'diagonal-grid') {
+    const fontSize = Math.max(22, Math.round(Math.min(width, height) * 0.026));
+    ctx.font = `700 ${fontSize}px "Zen Kaku Gothic New", "Noto Sans JP", sans-serif`;
+    ctx.fillStyle = hexToRgba(watermark.color || '#ffffff', alpha);
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+
+    const textW = Math.max(220, ctx.measureText(text).width + 110);
+    const stepY = Math.max(150, fontSize * 5.8);
+
+    ctx.translate(width / 2, height / 2);
+    ctx.rotate((-24 * Math.PI) / 180);
+    const diag = Math.hypot(width, height);
+    let row = 0;
+    for (let y = -diag / 2; y <= diag / 2; y += stepY) {
+      const offsetX = row % 2 === 0 ? 0 : textW / 2;
+      for (let x = -diag / 2 - textW; x <= diag / 2 + textW; x += textW) {
+        ctx.fillText(text, x + offsetX, y);
+      }
+      row++;
+    }
+  } else if (watermark.style === 'bottom-bar') {
+    const barH = Math.max(44, Math.round(height * 0.038));
+    ctx.fillStyle = hexToRgba('#0f172a', Math.min(0.65, alpha + 0.12));
+    ctx.fillRect(0, height - barH, width, barH);
+
+    const fontSize = Math.max(18, Math.round(barH * 0.48));
+    ctx.font = `700 ${fontSize}px "Zen Kaku Gothic New", "Noto Sans JP", sans-serif`;
+    ctx.fillStyle = hexToRgba(watermark.color || '#ffffff', Math.min(0.95, alpha + 0.35));
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.fillText(text, width / 2, height - barH / 2, width - 48);
+  }
+  ctx.restore();
+}
+
+export function renderProjectToCanvas(
+  ctx: CanvasRenderingContext2D,
+  project: Project,
+  images: LoadedImageMap,
+  options?: { isExport?: boolean }
+) {
+  const isExport = options?.isExport ?? false;
+  ctx.clearRect(0, 0, project.width, project.height);
+  drawBackground(ctx, project.background, project.width, project.height, images);
+
+  for (const el of project.elements) {
+    if (!el.visible) continue;
+    ctx.save();
+    ctx.globalAlpha = el.opacity;
+    const cx = el.x + el.width / 2;
+    const cy = el.y + el.height / 2;
+    ctx.translate(cx, cy);
+    if (el.rotation !== 0) {
+      ctx.rotate((el.rotation * Math.PI) / 180);
+    }
+    ctx.translate(-el.width / 2, -el.height / 2);
+
+    if (el.type === 'image') {
+      drawImageElement(ctx, el, images, isExport);
+    } else if (el.type === 'text') {
+      drawTextElement(ctx, el);
+    } else if (el.type === 'infocard') {
+      drawInfoCardElement(ctx, el, project.guildInfo, project.ssEventInfo ?? DEFAULT_SS_EVENT_INFO);
+    } else if (el.type === 'badge') {
+      drawBadgeElement(ctx, el);
+    } else if (el.type === 'shape') {
+      drawShapeElement(ctx, el);
+    }
+
+    ctx.restore();
+  }
+
+  // 雰囲気エフェクト（雪・星屑・花びら）を全面へ美しく重ね掛け
+  drawEffectOverlay(ctx, project.background.effectOverlay, project.width, project.height);
+
+  // AI学習対策などの透過ウォーターマークを最前面へ重ね掛け
+  drawWatermarkOverlay(ctx, project.background.watermark, project.width, project.height);
+}
+
+export function renderThumbnailDataUrl(project: Project, images: LoadedImageMap): string {
+  const targetW = 420;
+  const scale = targetW / project.width;
+  const targetH = Math.round(project.height * scale);
+  const canvas = document.createElement('canvas');
+  canvas.width = targetW;
+  canvas.height = targetH;
+  const ctx = canvas.getContext('2d');
+  if (!ctx) return '';
+  ctx.scale(scale, scale);
+  renderProjectToCanvas(ctx, project, images, { isExport: false });
+  return canvas.toDataURL('image/jpeg', 0.78);
+}
+
+export function hitTestElement(
+  elements: CanvasElement[],
+  px: number,
+  py: number
+): CanvasElement | null {
+  for (let i = elements.length - 1; i >= 0; i--) {
+    const el = elements[i];
+    if (!el.visible) continue;
+    const cx = el.x + el.width / 2;
+    const cy = el.y + el.height / 2;
+    const rad = (-el.rotation * Math.PI) / 180;
+    const dx = px - cx;
+    const dy = py - cy;
+    const localX = dx * Math.cos(rad) - dy * Math.sin(rad) + el.width / 2;
+    const localY = dx * Math.sin(rad) + dy * Math.cos(rad) + el.height / 2;
+    if (localX >= 0 && localX <= el.width && localY >= 0 && localY <= el.height) {
+      return el;
+    }
+  }
+  return null;
+}
