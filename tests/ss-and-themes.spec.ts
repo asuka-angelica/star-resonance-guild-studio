@@ -9,9 +9,9 @@ test.describe('新機能検証：募集要項8種デザイン＆SS集会・撮�
     const errors: string[] = [];
     page.on('pageerror', (e) => errors.push(e.message));
 
-    await page.goto(TARGET_URL);
+    await page.goto(TARGET_URL, { waitUntil: 'domcontentloaded' });
     await page.getByRole('button', { name: /メンバー募集カード/ }).click();
-    await page.getByRole('button', { name: '募集要項', exact: true }).click();
+    await page.getByRole('tab', { name: '募集要項', exact: true }).click();
 
     const canvas = page.locator('canvas').first();
     await expect(canvas).toBeVisible();
@@ -52,7 +52,7 @@ test.describe('新機能検証：募集要項8種デザイン＆SS集会・撮�
     const errors: string[] = [];
     page.on('pageerror', (e) => errors.push(e.message));
 
-    await page.goto(TARGET_URL);
+    await page.goto(TARGET_URL, { waitUntil: 'domcontentloaded' });
 
     // ホームに「SS集会・撮影会告知」と新テンプレートがあること
     await expect(page.getByRole('button', { name: /SS集会・撮影会告知/ })).toBeVisible();
@@ -66,7 +66,7 @@ test.describe('新機能検証：募集要項8種デザイン＆SS集会・撮�
     await expect(page.locator('canvas').first()).toBeVisible();
 
     // 募集要項タブで自動的にSS集会フォームが開くこと
-    await page.getByRole('button', { name: '募集要項', exact: true }).click();
+    await page.getByRole('tab', { name: '募集要項', exact: true }).click();
     await page.getByLabel('SS集会・撮影会タイトル').fill('真冬の星空SS撮影会');
     await page.getByLabel('開催日時').fill('12月30日（火）22:00〜24:00');
     await page.getByLabel('集合場所・スポット').fill('新生アステルリーズ 展望台');
@@ -74,7 +74,7 @@ test.describe('新機能検証：募集要項8種デザイン＆SS集会・撮�
     await page.getByLabel('ドレスコード・テーマ').fill('白コーデ・冬衣装');
 
     // バッジタブにSS集会専用バッジがあること
-    await page.getByRole('button', { name: 'バッジ', exact: true }).click();
+    await page.getByRole('tab', { name: 'バッジ', exact: true }).click();
     await expect(page.getByRole('button', { name: /ドレスコード自由/ })).toBeVisible();
     await page.getByRole('button', { name: /見学のみ大歓迎/ }).click();
 
@@ -97,7 +97,7 @@ test.describe('新機能検証：募集要項8種デザイン＆SS集会・撮�
     const errors: string[] = [];
     page.on('pageerror', (e) => errors.push(e.message));
 
-    await page.goto(TARGET_URL);
+    await page.goto(TARGET_URL, { waitUntil: 'domcontentloaded' });
 
     // 9:16 全面スクショ縦長ポスターを開く
     await expect(page.getByText('📸 SS集会 全面スクショ縦長ポスター（9:16）')).toBeVisible();
@@ -109,7 +109,7 @@ test.describe('新機能検証：募集要項8種デザイン＆SS集会・撮�
     expect(dims).toEqual({ w: 1080, h: 1920 });
 
     // 背景タブで雪・星屑エフェクト＆透過ウォーターマーク（斜め全面）切替が動作すること
-    await page.getByRole('button', { name: '背景', exact: true }).click();
+    await page.getByRole('tab', { name: '背景', exact: true }).click();
     const beforeSnow = await canvas.evaluate((c: HTMLCanvasElement) => c.toDataURL('image/png'));
     await page.getByRole('button', { name: /星空＆光オーブ/ }).click();
     await page.waitForTimeout(120);
@@ -122,11 +122,11 @@ test.describe('新機能検証：募集要項8種デザイン＆SS集会・撮�
     expect(afterWatermark).not.toBe(afterSparkle);
 
     // テンプレートに「透過AI禁止透かし（画像上）」が標準配置されていること
-    await page.getByRole('button', { name: '重なり順', exact: true }).click();
+    await page.getByRole('tab', { name: '重なり順', exact: true }).click();
     await expect(page.getByText('透過AI禁止透かし（画像上）')).toBeVisible();
 
     // 募集要項タブにイベントSS向けAI禁止注意事項と4色自由カスタマイズがあること
-    await page.getByRole('button', { name: '募集要項', exact: true }).click();
+    await page.getByRole('tab', { name: '募集要項', exact: true }).click();
     await expect(page.getByRole('button', { name: /イベントSSの生成AI利用・AI学習禁止/ }).first()).toBeVisible();
     await expect(page.getByRole('button', { name: /他プレイヤーが写るSSのAI加工禁止/ })).toBeVisible();
 
@@ -145,12 +145,13 @@ test.describe('新機能検証：募集要項8種デザイン＆SS集会・撮�
     const errors: string[] = [];
     page.on('pageerror', (e) => errors.push(e.message));
 
-    await page.goto(TARGET_URL);
-    await page.waitForTimeout(400);
+    await page.goto(TARGET_URL, { waitUntil: 'domcontentloaded' });
 
     // 1. ホームのテンプレートカードに実物Canvasサムネイル画像が生成されていること
     const thumbImgs = page.locator('main img[src^="data:image/jpeg;base64,"]');
-    expect(await thumbImgs.count()).toBeGreaterThanOrEqual(6);
+    await expect(async () => {
+      expect(await thumbImgs.count()).toBeGreaterThanOrEqual(6);
+    }).toPass({ timeout: 5000 });
 
     // 2. 星空シネマ宣伝ポスターの中央クリックで中空装飾フレームに吸われずメイン背景SSが選ばれること
     await page.getByRole('button', { name: /ギルド宣伝ポスター/ }).click();
@@ -165,7 +166,7 @@ test.describe('新機能検証：募集要項8種デザイン＆SS集会・撮�
     await expect(page.getByText('ワンクリック写真フィルター（ポスター仕上げ）')).toBeVisible();
     await page.getByRole('button', { name: 'シネマ' }).click();
 
-    await page.getByRole('button', { name: 'バッジ', exact: true }).click();
+    await page.getByRole('tab', { name: 'バッジ', exact: true }).click();
     const beforeMosaic = await canvas.evaluate((c: HTMLCanvasElement) => c.toDataURL('image/png'));
     await page.getByRole('button', { name: /名前・UID隠しモザイク枠を追加/ }).click();
     await page.waitForTimeout(120);
@@ -185,6 +186,133 @@ test.describe('新機能検証：募集要項8種デザイン＆SS集会・撮�
     expect(mobileCanvasBox).not.toBeNull();
     expect(mobileCanvasBox!.y).toBeGreaterThanOrEqual(70);
     expect(mobileCanvasBox!.y + mobileCanvasBox!.height).toBeLessThanOrEqual(450);
+
+    expect(errors).toEqual([]);
+  });
+
+  test('5. v1.2〜v1.4改善：5種プロシージャル文字テクスチャ＆立体3D・コンパクト年賀状ポストモード・縦長見切れゼロ・保存先案内', async ({
+    page,
+  }) => {
+    const errors: string[] = [];
+    page.on('pageerror', (e) => errors.push(e.message));
+    await page.setViewportSize({ width: 1440, height: 900 });
+    await page.goto(TARGET_URL, { waitUntil: 'domcontentloaded' });
+
+    // 1. ホームにコンパクトな「年賀状ポストモード」バーと免責フッターがあること
+    await expect(page.getByText('🎍 年賀状ポストモード')).toBeVisible();
+    await expect(page.getByText(/非公式のファンメイドツール/)).toBeVisible();
+
+    // 2. 年賀状モード（紅白はがき風 4:5）を開き、上部ズームバーが見切れず収まること
+    await page.getByRole('button', { name: /紅白はがき風で作る/ }).click();
+    const canvas = page.locator('canvas').first();
+    await expect(canvas).toBeVisible();
+    const dims = await canvas.evaluate((c: HTMLCanvasElement) => ({ w: c.width, h: c.height }));
+    expect(dims).toEqual({ w: 1080, h: 1350 });
+
+    const fitBtnBox = await page.getByRole('button', { name: '全体表示' }).boundingBox();
+    expect(fitBtnBox).not.toBeNull();
+    expect(fitBtnBox!.y).toBeGreaterThanOrEqual(56);
+
+    // 3. 左タブが「年賀状」になり、賀詞・落款スタンプがキャンバスに即時連動すること
+    await page.getByRole('tab', { name: '年賀状', exact: true }).click();
+    const beforeGreeting = await canvas.evaluate((c: HTMLCanvasElement) => c.toDataURL('image/png'));
+    await page.getByRole('button', { name: '迎春', exact: true }).first().click();
+    await page.waitForTimeout(120);
+    const afterGreeting = await canvas.evaluate((c: HTMLCanvasElement) => c.toDataURL('image/png'));
+    expect(afterGreeting).not.toBe(beforeGreeting);
+
+    // 4. 文字テクスチャ（積雪＆氷結 / 金箔ラメ / 星空内蔵）切替がエラーなく描画されること
+    await page.getByRole('tab', { name: '文字', exact: true }).click();
+    await page.getByRole('button', { name: /大見出しを追加/ }).click();
+    const beforeTex = await canvas.evaluate((c: HTMLCanvasElement) => c.toDataURL('image/png'));
+    await page.getByRole('button', { name: /積雪＆氷結/ }).first().click();
+    await page.waitForTimeout(120);
+    const snowTex = await canvas.evaluate((c: HTMLCanvasElement) => c.toDataURL('image/png'));
+    expect(snowTex).not.toBe(beforeTex);
+    await page.getByRole('button', { name: /金箔ラメ/ }).first().click();
+    await page.waitForTimeout(120);
+    const goldTex = await canvas.evaluate((c: HTMLCanvasElement) => c.toDataURL('image/png'));
+    expect(goldTex).not.toBe(snowTex);
+
+    // 5. 画像保存モーダルで「🎍 年賀状用」タブがあり、ダウンロード後に保存先案内が表示されること
+    await page.getByRole('button', { name: '画像を保存' }).click();
+    await expect(page.getByRole('button', { name: /年賀状用/ })).toBeVisible();
+    const dlPromise = page.waitForEvent('download');
+    await page.getByRole('button', { name: /PNG画像をダウンロード/ }).click();
+    await dlPromise;
+    await expect(page.getByText(/ブラウザの「ダウンロード」フォルダに入ります/)).toBeVisible();
+
+    expect(errors).toEqual([]);
+  });
+
+  test('6. v1.5改善：24種フォント検索＆絞り込み・13種写真フィルタ＆8種枠・9種文字質感＆アーチ文字・10種環境エフェクト', async ({
+    page,
+  }) => {
+    const errors: string[] = [];
+    page.on('pageerror', (e) => errors.push(e.message));
+    await page.setViewportSize({ width: 1440, height: 900 });
+    await page.goto(TARGET_URL, { waitUntil: 'domcontentloaded' });
+
+    await page.getByRole('button', { name: /ギルド宣伝ポスター/ }).click();
+    const canvas = page.locator('canvas').first();
+    await expect(canvas).toBeVisible();
+
+    // 1. 24書体表示＆キーワード検索（明朝）による絞り込み
+    await expect(page.getByText('フォント（24種類のデザイン書体）')).toBeVisible();
+    const searchInput = page.getByPlaceholder(/書体名・雰囲気でさがす/);
+    await searchInput.fill('ひな明朝');
+    await expect(page.getByRole('button', { name: /ひな明朝/ })).toBeVisible();
+    await searchInput.fill('');
+
+    // 2. 新文字質感（桜吹雪・紅蓮炎・水彩）＆アーチカーブが描画されること
+    const beforeTex = await canvas.evaluate((c: HTMLCanvasElement) => c.toDataURL('image/png'));
+    await page.getByRole('button', { name: /桜吹雪/ }).first().click();
+    await page.waitForTimeout(100);
+    const sakuraHash = await canvas.evaluate((c: HTMLCanvasElement) => c.toDataURL('image/png'));
+    expect(sakuraHash).not.toBe(beforeTex);
+
+    await page.getByRole('button', { name: /紅蓮炎/ }).first().click();
+    await page.waitForTimeout(100);
+    const fireHash = await canvas.evaluate((c: HTMLCanvasElement) => c.toDataURL('image/png'));
+    expect(fireHash).not.toBe(sakuraHash);
+
+    await page.getByRole('button', { name: /水彩/ }).first().click();
+    await page.waitForTimeout(100);
+    const wcHash = await canvas.evaluate((c: HTMLCanvasElement) => c.toDataURL('image/png'));
+    expect(wcHash).not.toBe(fireHash);
+
+    // 3. スクショ選択で13種写真フィルター（カテゴリ切替・効き具合スライダー）＆8種フレーム・プロ微調整折りたたみ確認
+    const box = await canvas.boundingBox();
+    expect(box).not.toBeNull();
+    await page.mouse.click(box!.x + box!.width * 0.5, box!.y + box!.height * 0.45);
+    await expect(page.getByText('スクショの編集')).toBeVisible();
+    await page.getByRole('button', { name: '透明感・エモ' }).click();
+    await expect(page.getByRole('button', { name: /透明感ブルー/ })).toBeVisible();
+    await page.getByRole('button', { name: /透明感ブルー/ }).click();
+    await expect(page.getByText('フィルターの効き具合')).toBeVisible();
+
+    await page.getByRole('button', { name: 'アーチ窓' }).click();
+    await page.getByRole('button', { name: 'フィルム', exact: true }).click();
+    await page.getByRole('button', { name: /細かい色味・光のにじみ・粒子を調整/ }).click();
+    await expect(page.getByText('色温度（青み ↔ 暖かみ）')).toBeVisible();
+
+    // 4. 背景タブで新環境エフェクト（木漏れ日・プリズム光漏れ・ハート玉ボケ・雨粒）が動作すること
+    await page.getByRole('tab', { name: '背景', exact: true }).click();
+    const beforeFx = await canvas.evaluate((c: HTMLCanvasElement) => c.toDataURL('image/png'));
+    await page.getByRole('button', { name: /木漏れ日・光の筋/ }).click();
+    await page.waitForTimeout(100);
+    const sunHash = await canvas.evaluate((c: HTMLCanvasElement) => c.toDataURL('image/png'));
+    expect(sunHash).not.toBe(beforeFx);
+
+    await page.getByRole('button', { name: /光漏れ・プリズム/ }).click();
+    await page.waitForTimeout(100);
+    const prismHash = await canvas.evaluate((c: HTMLCanvasElement) => c.toDataURL('image/png'));
+    expect(prismHash).not.toBe(sunHash);
+
+    await page.getByRole('button', { name: /しっとり雨粒/ }).click();
+    await page.waitForTimeout(100);
+    const rainHash = await canvas.evaluate((c: HTMLCanvasElement) => c.toDataURL('image/png'));
+    expect(rainHash).not.toBe(prismHash);
 
     expect(errors).toEqual([]);
   });

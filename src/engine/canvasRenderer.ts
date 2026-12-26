@@ -183,9 +183,87 @@ function drawImageElement(
     return;
   }
 
+  // フィルムコマ風フレーム（35mm映画ストリップ）
+  if (el.frameStyle === 'film') {
+    const isWide = width >= height;
+    const rail = Math.max(24, Math.round(Math.min(width, height) * 0.085));
+    const sidePad = Math.max(10, Math.round(rail * 0.45));
+    drawRoundedRectPath(ctx, 0, 0, width, height, Math.min(12, el.borderRadius || 6));
+    ctx.fillStyle = '#0f172a';
+    ctx.fill();
+    ctx.shadowColor = 'transparent';
+    ctx.shadowBlur = 0;
+
+    // フィルムのパーフォレーション（送り穴）
+    ctx.fillStyle = '#f8fafc';
+    const holeW = Math.round(rail * 0.46);
+    const holeH = Math.round(rail * 0.34);
+    if (isWide) {
+      const step = Math.max(28, holeW * 2.1);
+      for (let hx = sidePad + 8; hx < width - sidePad - holeW; hx += step) {
+        drawRoundedRectPath(ctx, hx, (rail - holeH) / 2, holeW, holeH, 3);
+        ctx.fill();
+        drawRoundedRectPath(ctx, hx, height - rail + (rail - holeH) / 2, holeW, holeH, 3);
+        ctx.fill();
+      }
+      const px = sidePad;
+      const py = rail;
+      const pw = Math.max(20, width - sidePad * 2);
+      const ph = Math.max(20, height - rail * 2);
+      ctx.save();
+      ctx.beginPath();
+      ctx.rect(px, py, pw, ph);
+      ctx.clip();
+      drawImageOrPlaceholder(ctx, img, el, px, py, pw, ph, isExport);
+      ctx.restore();
+    } else {
+      const step = Math.max(28, holeW * 2.1);
+      for (let hy = sidePad + 8; hy < height - sidePad - holeW; hy += step) {
+        drawRoundedRectPath(ctx, (rail - holeH) / 2, hy, holeH, holeW, 3);
+        ctx.fill();
+        drawRoundedRectPath(ctx, width - rail + (rail - holeH) / 2, hy, holeH, holeW, 3);
+        ctx.fill();
+      }
+      const px = rail;
+      const py = sidePad;
+      const pw = Math.max(20, width - rail * 2);
+      const ph = Math.max(20, height - sidePad * 2);
+      ctx.save();
+      ctx.beginPath();
+      ctx.rect(px, py, pw, ph);
+      ctx.clip();
+      drawImageOrPlaceholder(ctx, img, el, px, py, pw, ph, isExport);
+      ctx.restore();
+    }
+
+    if (el.borderWidth > 0) {
+      drawRoundedRectPath(ctx, 0, 0, width, height, Math.min(12, el.borderRadius || 6));
+      ctx.lineWidth = Math.min(6, el.borderWidth);
+      ctx.strokeStyle = el.borderColor || '#334155';
+      ctx.stroke();
+    }
+    ctx.restore();
+    return;
+  }
+
   // クリップ形状を作成
   const buildClipPath = () => {
-    if (el.frameStyle === 'diagonal') {
+    if (el.frameStyle === 'circle') {
+      ctx.beginPath();
+      ctx.ellipse(width / 2, height / 2, width / 2, height / 2, 0, 0, Math.PI * 2);
+      ctx.closePath();
+    } else if (el.frameStyle === 'arch') {
+      const archR = Math.min(width / 2, height * 0.48);
+      const bottomR = Math.min(18, el.borderRadius || 10);
+      ctx.beginPath();
+      ctx.moveTo(0, archR);
+      ctx.arc(width / 2, archR, archR, Math.PI, 0, false);
+      ctx.lineTo(width, height - bottomR);
+      ctx.arcTo(width, height, width - bottomR, height, bottomR);
+      ctx.lineTo(bottomR, height);
+      ctx.arcTo(0, height, 0, height - bottomR, bottomR);
+      ctx.closePath();
+    } else if (el.frameStyle === 'diagonal') {
       const cut = Math.min(width, height) * 0.1;
       ctx.beginPath();
       ctx.moveTo(cut, 0);
@@ -257,24 +335,62 @@ function drawImageElement(
   ctx.restore();
 }
 
-function getPhotoFilterCss(preset: ImageElement['photoFilter']): string {
+let cachedFilmGrainTile: HTMLCanvasElement | null = null;
+
+function getFilmGrainTile(): HTMLCanvasElement {
+  if (cachedFilmGrainTile) return cachedFilmGrainTile;
+  const size = 128;
+  const tile = document.createElement('canvas');
+  tile.width = size;
+  tile.height = size;
+  const tctx = tile.getContext('2d');
+  if (tctx) {
+    const imgData = tctx.createImageData(size, size);
+    const data = imgData.data;
+    let seed = 1337;
+    for (let i = 0; i < data.length; i += 4) {
+      seed = (seed * 16807) % 2147483647;
+      const v = (seed & 255);
+      data[i] = v;
+      data[i + 1] = v;
+      data[i + 2] = v;
+      data[i + 3] = 255;
+    }
+    tctx.putImageData(imgData, 0, 0);
+  }
+  cachedFilmGrainTile = tile;
+  return tile;
+}
+
+function getPhotoFilterCss(preset: ImageElement['photoFilter'], intensity = 1): string {
+  const k = Math.max(0, Math.min(1, intensity));
+  if (k <= 0.01) return '';
+  const lerp = (base: number, target: number) => Math.round(base + (target - base) * k);
   switch (preset) {
+    case 'clear-blue':
+      return `brightness(${lerp(100, 106)}%) contrast(${lerp(100, 104)}%) saturate(${lerp(100, 112)}%)`;
     case 'dreamy-glow':
-      return 'brightness(104%) contrast(103%) saturate(108%)';
+      return `brightness(${lerp(100, 104)}%) contrast(${lerp(100, 103)}%) saturate(${lerp(100, 108)}%)`;
     case 'anime-poster':
-      return 'brightness(105%) contrast(112%) saturate(122%)';
+      return `brightness(${lerp(100, 105)}%) contrast(${lerp(100, 112)}%) saturate(${lerp(100, 122)}%)`;
     case 'cinematic':
-      return 'contrast(112%) saturate(90%) sepia(14%)';
+      return `contrast(${lerp(100, 114)}%) saturate(${lerp(100, 92)}%) sepia(${lerp(0, 14)}%)`;
     case 'pastel':
-      return 'brightness(108%) contrast(92%) saturate(112%)';
+      return `brightness(${lerp(100, 109)}%) contrast(${lerp(100, 91)}%) saturate(${lerp(100, 112)}%)`;
     case 'starlight':
-      return 'contrast(108%) saturate(118%) hue-rotate(12deg)';
+      return `contrast(${lerp(100, 108)}%) saturate(${lerp(100, 118)}%) hue-rotate(${Math.round(12 * k)}deg)`;
+    case 'moonlight':
+      return `brightness(${lerp(100, 94)}%) contrast(${lerp(100, 114)}%) saturate(${lerp(100, 106)}%) hue-rotate(${Math.round(16 * k)}deg)`;
+    case 'sunset-gold':
+      return `brightness(${lerp(100, 105)}%) contrast(${lerp(100, 106)}%) saturate(${lerp(100, 122)}%) sepia(${lerp(0, 18)}%)`;
+    case 'film-fade':
+      return `brightness(${lerp(100, 104)}%) contrast(${lerp(100, 93)}%) saturate(${lerp(100, 88)}%) sepia(${lerp(0, 12)}%)`;
     case 'warm':
-      return 'brightness(104%) saturate(118%) sepia(24%)';
+      return `brightness(${lerp(100, 104)}%) saturate(${lerp(100, 118)}%) sepia(${lerp(0, 24)}%)`;
     case 'vivid':
-      return 'contrast(110%) saturate(138%)';
+      return `contrast(${lerp(100, 110)}%) saturate(${lerp(100, 138)}%)`;
     case 'mono':
-      return 'grayscale(100%) contrast(112%)';
+      return `grayscale(${lerp(0, 100)}%) contrast(${lerp(100, 114)}%)`;
     default:
       return '';
   }
@@ -291,39 +407,158 @@ function drawImageOrPlaceholder(
   isExport: boolean
 ) {
   if (img && img.complete && img.naturalWidth > 0) {
+    const intensity = Math.max(0, Math.min(1, (el.filterIntensity ?? 100) / 100));
+    const pf = el.photoFilter ?? 'none';
+
     ctx.save();
     const filters: string[] = [];
-    const presetCss = getPhotoFilterCss(el.photoFilter);
+    const presetCss = getPhotoFilterCss(pf, intensity);
     if (presetCss) filters.push(presetCss);
     if (el.brightness !== 100) filters.push(`brightness(${el.brightness}%)`);
     if (el.contrast !== 100) filters.push(`contrast(${el.contrast}%)`);
+    if ((el.saturation ?? 100) !== 100) filters.push(`saturate(${el.saturation}%)`);
     if (el.blur > 0) filters.push(`blur(${el.blur}px)`);
     if (filters.length > 0) ctx.filter = filters.join(' ');
     drawCoverImage(ctx, img, x, y, w, h, el.cropZoom, el.cropX, el.cropY);
     ctx.restore();
 
-    // ドリーミー発光・アニメポスター仕上げ：ソフトグロー（スクリーン合成ぼかし）＋繊細ビネット
-    if (el.photoFilter === 'dreamy-glow' || el.photoFilter === 'anime-poster') {
+    // プリセット固有の多層カラーグレーディング＆発光演出（強度スライダー対応）
+    if (pf !== 'none' && intensity > 0.01) {
+      if (pf === 'clear-blue') {
+        // 透明感ブルー：青シアン空気感＋微細マゼンタ差し色＋ブラックミスト光にじみ
+        ctx.save();
+        ctx.globalCompositeOperation = 'soft-light';
+        const tint = ctx.createLinearGradient(x, y, x + w, y + h);
+        tint.addColorStop(0, `rgba(125, 211, 252, ${(0.34 * intensity).toFixed(2)})`);
+        tint.addColorStop(0.6, `rgba(196, 181, 253, ${(0.18 * intensity).toFixed(2)})`);
+        tint.addColorStop(1, `rgba(56, 189, 248, ${(0.28 * intensity).toFixed(2)})`);
+        ctx.fillStyle = tint;
+        ctx.fillRect(x, y, w, h);
+        ctx.restore();
+      } else if (pf === 'moonlight') {
+        // 月光ファンタジー：深い藍シャドウ＋上部からの銀青月光
+        ctx.save();
+        ctx.globalCompositeOperation = 'multiply';
+        ctx.fillStyle = `rgba(30, 58, 138, ${(0.26 * intensity).toFixed(2)})`;
+        ctx.fillRect(x, y, w, h);
+        ctx.globalCompositeOperation = 'screen';
+        const moon = ctx.createRadialGradient(x + w * 0.5, y + h * 0.14, 10, x + w * 0.5, y + h * 0.18, Math.max(w, h) * 0.72);
+        moon.addColorStop(0, `rgba(186, 230, 253, ${(0.34 * intensity).toFixed(2)})`);
+        moon.addColorStop(1, 'rgba(186, 230, 253, 0)');
+        ctx.fillStyle = moon;
+        ctx.fillRect(x, y, w, h);
+        ctx.restore();
+      } else if (pf === 'sunset-gold') {
+        // 夕暮れゴールデンアワー：右上から斜めに差し込む黄金光漏れ
+        ctx.save();
+        ctx.globalCompositeOperation = 'screen';
+        const sun = ctx.createRadialGradient(x + w * 0.88, y + h * 0.12, 10, x + w * 0.78, y + h * 0.2, Math.hypot(w, h) * 0.78);
+        sun.addColorStop(0, `rgba(254, 215, 170, ${(0.52 * intensity).toFixed(2)})`);
+        sun.addColorStop(0.45, `rgba(251, 146, 60, ${(0.24 * intensity).toFixed(2)})`);
+        sun.addColorStop(1, 'rgba(244, 114, 182, 0)');
+        ctx.fillStyle = sun;
+        ctx.fillRect(x, y, w, h);
+        ctx.restore();
+      } else if (pf === 'film-fade') {
+        // フィルムノスタルジー：黒を少し持ち上げたマット調＋ほんのり暖色ハイライト
+        ctx.save();
+        ctx.globalCompositeOperation = 'lighten';
+        ctx.fillStyle = `rgba(30, 36, 52, ${(0.32 * intensity).toFixed(2)})`;
+        ctx.fillRect(x, y, w, h);
+        ctx.globalCompositeOperation = 'soft-light';
+        ctx.fillStyle = `rgba(254, 240, 138, ${(0.18 * intensity).toFixed(2)})`;
+        ctx.fillRect(x, y, w, h);
+        ctx.restore();
+      } else if (pf === 'cinematic') {
+        // ティール＆オレンジ映画配色
+        ctx.save();
+        ctx.globalCompositeOperation = 'soft-light';
+        const cg = ctx.createLinearGradient(x, y + h, x + w, y);
+        cg.addColorStop(0, `rgba(13, 148, 136, ${(0.34 * intensity).toFixed(2)})`);
+        cg.addColorStop(1, `rgba(251, 146, 60, ${(0.28 * intensity).toFixed(2)})`);
+        ctx.fillStyle = cg;
+        ctx.fillRect(x, y, w, h);
+        ctx.restore();
+      } else if (pf === 'pastel') {
+        ctx.save();
+        ctx.globalCompositeOperation = 'screen';
+        ctx.fillStyle = `rgba(251, 207, 232, ${(0.14 * intensity).toFixed(2)})`;
+        ctx.fillRect(x, y, w, h);
+        ctx.restore();
+      }
+    }
+
+    // 色温度（クール青み ↔ 暖かみ）スライダー
+    const warmth = el.warmth ?? 0;
+    if (warmth !== 0) {
+      ctx.save();
+      ctx.globalCompositeOperation = 'soft-light';
+      const wAlpha = Math.min(0.45, Math.abs(warmth) / 100);
+      ctx.fillStyle =
+        warmth > 0
+          ? `rgba(251, 146, 60, ${wAlpha.toFixed(2)})`
+          : `rgba(56, 189, 248, ${wAlpha.toFixed(2)})`;
+      ctx.fillRect(x, y, w, h);
+      ctx.restore();
+    }
+
+    // 光のにじみ（ソフトブルーム：プリセット既定＋手動スライダー合算）
+    const presetBloom =
+      pf === 'dreamy-glow'
+        ? 0.28 * intensity
+        : pf === 'clear-blue'
+          ? 0.2 * intensity
+          : pf === 'anime-poster'
+            ? 0.16 * intensity
+            : 0;
+    const totalBloom = Math.min(0.55, presetBloom + (el.bloom ?? 0) / 180);
+    if (totalBloom > 0.01) {
       ctx.save();
       ctx.globalCompositeOperation = 'screen';
-      ctx.globalAlpha = el.photoFilter === 'dreamy-glow' ? 0.28 : 0.18;
+      ctx.globalAlpha = totalBloom;
       ctx.filter = 'blur(14px) brightness(115%)';
       drawCoverImage(ctx, img, x, y, w, h, el.cropZoom, el.cropX, el.cropY);
       ctx.restore();
+    }
 
+    // 周辺を暗く（ビネット：プリセット既定＋手動スライダー合算）
+    const presetVig =
+      pf === 'moonlight'
+        ? 0.42 * intensity
+        : pf === 'dreamy-glow' || pf === 'anime-poster' || pf === 'cinematic' || pf === 'mono'
+          ? 0.26 * intensity
+          : 0;
+    const totalVig = Math.min(0.75, presetVig + (el.vignette ?? 0) / 145);
+    if (totalVig > 0.01) {
       ctx.save();
       const vig = ctx.createRadialGradient(
         x + w / 2,
-        y + h * 0.42,
-        Math.min(w, h) * 0.28,
+        y + h * 0.44,
+        Math.min(w, h) * 0.26,
         x + w / 2,
         y + h / 2,
         Math.hypot(w, h) * 0.62
       );
       vig.addColorStop(0, 'rgba(0,0,0,0)');
-      vig.addColorStop(1, 'rgba(15,23,42,0.28)');
+      vig.addColorStop(1, `rgba(10,15,30,${totalVig.toFixed(2)})`);
       ctx.fillStyle = vig;
       ctx.fillRect(x, y, w, h);
+      ctx.restore();
+    }
+
+    // フィルム粒子（アナロググレイン：プリセット既定＋手動スライダー合算）
+    const presetGrain =
+      pf === 'film-fade' ? 0.14 * intensity : pf === 'mono' ? 0.11 * intensity : 0;
+    const totalGrain = Math.min(0.32, presetGrain + (el.grain ?? 0) / 360);
+    if (totalGrain > 0.01) {
+      ctx.save();
+      const pat = ctx.createPattern(getFilmGrainTile(), 'repeat');
+      if (pat) {
+        ctx.globalCompositeOperation = 'overlay';
+        ctx.globalAlpha = totalGrain;
+        ctx.fillStyle = pat;
+        ctx.fillRect(x, y, w, h);
+      }
       ctx.restore();
     }
     return;
@@ -1409,6 +1644,95 @@ function drawEffectOverlay(
       ctx.ellipse(0, 0, rx, ry, 0, 0, Math.PI * 2);
       ctx.fill();
       ctx.restore();
+    }
+  } else if (effect === 'sunbeams') {
+    // 木漏れ日・光の筋（ゴッドレイ）
+    ctx.save();
+    ctx.globalCompositeOperation = 'screen';
+    drawSoftBokehOrb(ctx, width * 0.08, height * 0.05, Math.max(width, height) * 0.48, '254, 243, 199', 0.26);
+    for (let i = 0; i < 6; i++) {
+      const angle = (18 + i * 11) * (Math.PI / 180);
+      const beamW = Math.min(width, height) * (0.07 + pseudoRand(i * 3 + 501) * 0.09);
+      const beamLen = Math.hypot(width, height) * 1.15;
+      ctx.save();
+      ctx.translate(width * 0.05, -height * 0.05);
+      ctx.rotate(angle);
+      const grad = ctx.createLinearGradient(0, 0, 0, beamLen);
+      grad.addColorStop(0, 'rgba(254, 249, 195, 0.22)');
+      grad.addColorStop(0.55, 'rgba(254, 240, 138, 0.09)');
+      grad.addColorStop(1, 'rgba(254, 240, 138, 0)');
+      ctx.fillStyle = grad;
+      ctx.beginPath();
+      ctx.moveTo(-beamW * 0.3, 0);
+      ctx.lineTo(beamW * 0.3, 0);
+      ctx.lineTo(beamW * 1.2, beamLen);
+      ctx.lineTo(-beamW * 1.2, beamLen);
+      ctx.closePath();
+      ctx.fill();
+      ctx.restore();
+    }
+    ctx.restore();
+  } else if (effect === 'prism-leak') {
+    // アニメ映画風プリズム光漏れ＆レンズフレア
+    ctx.save();
+    ctx.globalCompositeOperation = 'screen';
+    const leftLeak = ctx.createLinearGradient(0, 0, width * 0.42, height * 0.55);
+    leftLeak.addColorStop(0, 'rgba(244, 114, 182, 0.28)');
+    leftLeak.addColorStop(0.35, 'rgba(251, 191, 36, 0.2)');
+    leftLeak.addColorStop(0.7, 'rgba(56, 189, 248, 0.14)');
+    leftLeak.addColorStop(1, 'rgba(56, 189, 248, 0)');
+    ctx.fillStyle = leftLeak;
+    ctx.fillRect(0, 0, width, height);
+
+    drawSoftBokehOrb(ctx, width * 0.86, height * 0.16, Math.min(width, height) * 0.38, '125, 211, 252', 0.24);
+    drawSoftBokehOrb(ctx, width * 0.72, height * 0.3, Math.min(width, height) * 0.12, '244, 114, 182', 0.22);
+    drawSoftBokehOrb(ctx, width * 0.58, height * 0.44, Math.min(width, height) * 0.07, '254, 240, 138', 0.26);
+    ctx.restore();
+  } else if (effect === 'heart-bokeh') {
+    // かわいいパステル・ハート玉ボケ
+    ctx.save();
+    ctx.globalCompositeOperation = 'screen';
+    drawSoftBokehOrb(ctx, width * 0.18, height * 0.2, Math.min(width, height) * 0.35, '251, 207, 232', 0.18);
+    drawSoftBokehOrb(ctx, width * 0.85, height * 0.78, Math.min(width, height) * 0.35, '221, 214, 254', 0.18);
+    for (let i = 0; i < 24; i++) {
+      const hx = pseudoRand(i * 5 + 601) * width;
+      const hy = pseudoRand(i * 5 + 602) * height;
+      const s = 9 + pseudoRand(i * 5 + 603) * 20;
+      const alpha = 0.16 + pseudoRand(i * 5 + 604) * 0.28;
+      const rgb = i % 3 === 0 ? '251, 182, 206' : i % 3 === 1 ? '255, 255, 255' : '254, 240, 138';
+      ctx.save();
+      ctx.translate(hx, hy);
+      ctx.rotate((pseudoRand(i * 5 + 605) - 0.5) * 0.5);
+      ctx.fillStyle = `rgba(${rgb}, ${alpha.toFixed(2)})`;
+      ctx.beginPath();
+      ctx.moveTo(0, s * 0.35);
+      ctx.bezierCurveTo(-s * 0.55, -s * 0.25, -s, s * 0.25, 0, s);
+      ctx.bezierCurveTo(s, s * 0.25, s * 0.55, -s * 0.25, 0, s * 0.35);
+      ctx.closePath();
+      ctx.fill();
+      ctx.restore();
+    }
+    ctx.restore();
+  } else if (effect === 'rain-drops') {
+    // しっとり雨粒＆霧ボケ
+    drawSoftBokehOrb(ctx, width * 0.22, height * 0.84, Math.min(width, height) * 0.42, '148, 163, 184', 0.18);
+    for (let i = 0; i < 16; i++) {
+      const bx = pseudoRand(i * 4 + 701) * width;
+      const by = pseudoRand(i * 4 + 702) * height;
+      const br = 12 + pseudoRand(i * 4 + 703) * 28;
+      drawSoftBokehOrb(ctx, bx, by, br, '186, 230, 253', 0.12 + pseudoRand(i * 4 + 704) * 0.14);
+    }
+    ctx.strokeStyle = 'rgba(224, 242, 254, 0.34)';
+    ctx.lineCap = 'round';
+    for (let i = 0; i < 90; i++) {
+      const rx = pseudoRand(i * 4 + 751) * width;
+      const ry = pseudoRand(i * 4 + 752) * height;
+      const len = 18 + pseudoRand(i * 4 + 753) * 38;
+      ctx.lineWidth = 1 + pseudoRand(i * 4 + 754) * 1.4;
+      ctx.beginPath();
+      ctx.moveTo(rx, ry);
+      ctx.lineTo(rx - len * 0.22, ry + len);
+      ctx.stroke();
     }
   }
 

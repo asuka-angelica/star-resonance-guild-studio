@@ -20,7 +20,7 @@ import {
 import { useEditorStore } from '../store/useEditorStore';
 import { optimizeUploadedImageFile } from '../storage/projectDb';
 import { createBaseText } from '../constants/templates';
-import { TEXT_STYLE_PRESETS } from '../constants/textPresets';
+import { TEXT_STYLE_PRESETS, TextPresetCategory } from '../constants/textPresets';
 import { BADGE_PRESETS } from '../constants/badges';
 import { GuildInfoForm } from './GuildInfoForm';
 import {
@@ -71,6 +71,9 @@ export const LeftToolRail: React.FC<LeftToolRailProps> = ({
   const photoInputRef = useRef<HTMLInputElement>(null);
   const bgPhotoInputRef = useRef<HTMLInputElement>(null);
   const [uploadMode, setUploadMode] = useState<'frame' | 'full'>('frame');
+  const [textPresetTab, setTextPresetTab] = useState<'featured' | TextPresetCategory | 'all'>(
+    'featured'
+  );
 
   if (!project) return null;
 
@@ -254,6 +257,8 @@ export const LeftToolRail: React.FC<LeftToolRailProps> = ({
     >
       {/* アイコン＋日本語ラベルのタブバー（PCは縦レール、スマホドロワーは横スクロールバーで幅を広く確保） */}
       <nav
+        role="tablist"
+        aria-label="編集ツール切替"
         className={
           isHorizontal
             ? 'flex shrink-0 items-center gap-1 overflow-x-auto border-b border-slate-200 bg-slate-50 px-2 py-1.5'
@@ -265,6 +270,9 @@ export const LeftToolRail: React.FC<LeftToolRailProps> = ({
           return (
             <button
               key={tab.id}
+              type="button"
+              role="tab"
+              aria-selected={isActive}
               onClick={() => onChangeTab(tab.id)}
               className={`flex shrink-0 items-center gap-1 rounded-xl font-bold transition ${
                 isHorizontal ? 'px-2.5 py-1.5 text-xs' : 'w-[60px] flex-col px-1 py-2.5 text-[11px]'
@@ -415,7 +423,7 @@ export const LeftToolRail: React.FC<LeftToolRailProps> = ({
             <div>
               <h3 className="text-sm font-extrabold text-slate-900">文字を追加する</h3>
               <p className="mt-0.5 text-xs text-slate-500">
-                追加したあと、右側のパネルで16種類のデザインフォントやフチ・光を自由に変えられます。
+                追加したあと、右側のパネルで24種類のデザイン書体や質感・フチ・光を自由に変えられます。
               </p>
             </div>
 
@@ -454,11 +462,40 @@ export const LeftToolRail: React.FC<LeftToolRailProps> = ({
             </div>
 
             <div className="space-y-2 border-t border-slate-200 pt-3">
-              <p className="text-xs font-extrabold text-slate-700">
-                デザイン済みスタイルから追加
-              </p>
+              <div className="flex items-center justify-between gap-1">
+                <p className="text-xs font-extrabold text-slate-700">
+                  デザイン済みスタイルから追加
+                </p>
+                <div className="flex gap-0.5 rounded-lg bg-slate-100 p-0.5 text-[10px] font-bold">
+                  {(
+                    [
+                      { id: 'featured', label: '人気' },
+                      { id: 'texture', label: '質感' },
+                      { id: 'classic', label: '定番' },
+                      { id: 'all', label: '全部' },
+                    ] as const
+                  ).map((t) => (
+                    <button
+                      key={t.id}
+                      type="button"
+                      onClick={() => setTextPresetTab(t.id)}
+                      className={`rounded px-1.5 py-0.5 ${
+                        textPresetTab === t.id
+                          ? 'bg-white text-blue-700 shadow-2xs'
+                          : 'text-slate-600'
+                      }`}
+                    >
+                      {t.label}
+                    </button>
+                  ))}
+                </div>
+              </div>
               <div className="grid grid-cols-2 gap-2">
-                {TEXT_STYLE_PRESETS.map((preset) => (
+                {TEXT_STYLE_PRESETS.filter((p) => {
+                  if (textPresetTab === 'all') return true;
+                  if (textPresetTab === 'featured') return Boolean(p.featured);
+                  return p.category === textPresetTab;
+                }).map((preset) => (
                   <button
                     key={preset.id}
                     onClick={() => {
@@ -1033,34 +1070,77 @@ export const LeftToolRail: React.FC<LeftToolRailProps> = ({
               </div>
             )}
 
-            {/* 雰囲気エフェクト重ね掛け（雪・星屑・花びら） */}
-            <div className="space-y-2 border-t border-slate-200 pt-3">
-              <p className="text-xs font-extrabold text-slate-800">
-                雰囲気エフェクト（全面に重ね掛け）
-              </p>
-              <div className="grid grid-cols-2 gap-1.5">
-                {(
-                  [
-                    { id: 'none', label: 'なし' },
-                    { id: 'bokeh-glow', label: '💫 幻想オーロラ玉ボケ' },
-                    { id: 'gold-dust', label: '🎍 金粉＆お祝い' },
-                    { id: 'snow', label: '❄ リアル雪＆玉ボケ' },
-                    { id: 'sparkles', label: '✨ 星空＆光オーブ' },
-                    { id: 'petals', label: '🌸 舞う桜＆光漏れ' },
-                  ] as { id: EffectOverlayType; label: string }[]
-                ).map((ef) => (
+            {/* 雰囲気エフェクト重ね掛け（10種・自然＆光演出でスッキリ2グループ分け） */}
+            <div className="space-y-2.5 border-t border-slate-200 pt-3">
+              <div className="flex items-center justify-between">
+                <p className="text-xs font-extrabold text-slate-800">
+                  雰囲気エフェクト（全面に重ね掛け）
+                </p>
+                {(project.background.effectOverlay ?? 'none') !== 'none' && (
                   <button
-                    key={ef.id}
-                    onClick={() => updateBackground({ effectOverlay: ef.id }, true)}
-                    className={`rounded-lg border px-2 py-2 text-xs font-bold transition ${
-                      (project.background.effectOverlay ?? 'none') === ef.id
-                        ? 'border-blue-600 bg-blue-50 text-blue-700'
-                        : 'border-slate-200 bg-white text-slate-700 hover:bg-slate-50'
-                    }`}
+                    type="button"
+                    onClick={() => updateBackground({ effectOverlay: 'none' }, true)}
+                    className="rounded border border-slate-200 bg-slate-50 px-2 py-0.5 text-[10px] font-bold text-slate-600 hover:bg-slate-100"
                   >
-                    {ef.label}
+                    解除
                   </button>
-                ))}
+                )}
+              </div>
+
+              <div className="space-y-2">
+                <div>
+                  <p className="mb-1 text-[10.5px] font-bold text-slate-500">季節・自然</p>
+                  <div className="grid grid-cols-2 gap-1.5">
+                    {(
+                      [
+                        { id: 'none', label: 'なし' },
+                        { id: 'snow', label: '❄ リアル雪＆玉ボケ' },
+                        { id: 'petals', label: '🌸 舞う桜＆光漏れ' },
+                        { id: 'rain-drops', label: '🌧 しっとり雨粒' },
+                        { id: 'gold-dust', label: '🎍 金粉＆お祝い' },
+                      ] as { id: EffectOverlayType; label: string }[]
+                    ).map((ef) => (
+                      <button
+                        key={ef.id}
+                        onClick={() => updateBackground({ effectOverlay: ef.id }, true)}
+                        className={`rounded-lg border px-2 py-1.5 text-[11px] font-bold transition ${
+                          (project.background.effectOverlay ?? 'none') === ef.id
+                            ? 'border-blue-600 bg-blue-50 text-blue-700'
+                            : 'border-slate-200 bg-white text-slate-700 hover:bg-slate-50'
+                        }`}
+                      >
+                        {ef.label}
+                      </button>
+                    ))}
+                  </div>
+                </div>
+
+                <div>
+                  <p className="mb-1 text-[10.5px] font-bold text-slate-500">光・エモ演出</p>
+                  <div className="grid grid-cols-2 gap-1.5">
+                    {(
+                      [
+                        { id: 'sparkles', label: '✨ 星空＆光オーブ' },
+                        { id: 'bokeh-glow', label: '💫 幻想オーロラ玉ボケ' },
+                        { id: 'sunbeams', label: '☀ 木漏れ日・光の筋' },
+                        { id: 'prism-leak', label: '🌈 光漏れ・プリズム' },
+                        { id: 'heart-bokeh', label: '💕 ハート玉ボケ' },
+                      ] as { id: EffectOverlayType; label: string }[]
+                    ).map((ef) => (
+                      <button
+                        key={ef.id}
+                        onClick={() => updateBackground({ effectOverlay: ef.id }, true)}
+                        className={`rounded-lg border px-2 py-1.5 text-[11px] font-bold transition ${
+                          (project.background.effectOverlay ?? 'none') === ef.id
+                            ? 'border-blue-600 bg-blue-50 text-blue-700'
+                            : 'border-slate-200 bg-white text-slate-700 hover:bg-slate-50'
+                        }`}
+                      >
+                        {ef.label}
+                      </button>
+                    ))}
+                  </div>
+                </div>
               </div>
             </div>
 

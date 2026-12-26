@@ -126,7 +126,11 @@ export type EffectOverlayType =
   | 'sparkles'
   | 'petals'
   | 'gold-dust'
-  | 'bokeh-glow';
+  | 'bokeh-glow'
+  | 'sunbeams'
+  | 'prism-leak'
+  | 'heart-bokeh'
+  | 'rain-drops';
 
 export type WatermarkStyle = 'none' | 'diagonal-grid' | 'bottom-bar';
 
@@ -188,7 +192,10 @@ export type TextTextureType =
   | 'gold-foil'
   | 'galaxy'
   | 'hologram'
-  | 'metallic-bevel';
+  | 'metallic-bevel'
+  | 'sakura-petal'
+  | 'fire-ember'
+  | 'watercolor';
 
 export interface TextElement extends BaseElement {
   type: 'text';
@@ -211,6 +218,8 @@ export interface TextElement extends BaseElement {
   /** 立体3D押し出しの厚み（0〜12px） */
   extrudeDepth?: number;
   extrudeColor?: string;
+  /** 文字の湾曲アーチ強さ（-25〜+25、横書き時有効） */
+  curveStrength?: number;
   /** 文字のまわりに繊細な ＋ キラキラを自動配置 */
   sparkleAccent?: boolean;
   innerStrokeEnabled: boolean;
@@ -237,15 +246,27 @@ export interface TextElement extends BaseElement {
   align: 'left' | 'center' | 'right';
 }
 
-export type ImageFrameStyle = 'none' | 'rounded' | 'polaroid' | 'rpg' | 'diagonal';
+export type ImageFrameStyle =
+  | 'none'
+  | 'rounded'
+  | 'polaroid'
+  | 'rpg'
+  | 'diagonal'
+  | 'circle'
+  | 'arch'
+  | 'film';
 
 export type PhotoFilterPreset =
   | 'none'
+  | 'clear-blue'
   | 'dreamy-glow'
   | 'anime-poster'
+  | 'starlight'
+  | 'moonlight'
+  | 'sunset-gold'
+  | 'film-fade'
   | 'cinematic'
   | 'pastel'
-  | 'starlight'
   | 'warm'
   | 'vivid'
   | 'mono';
@@ -267,6 +288,18 @@ export interface ImageElement extends BaseElement {
   blur: number;
   /** ワンクリック写真フィルター（色調プリセット） */
   photoFilter?: PhotoFilterPreset;
+  /** フィルターの効き具合（0〜100%、既定100） */
+  filterIntensity?: number;
+  /** 鮮やかさ（彩度 0〜200%、既定100） */
+  saturation?: number;
+  /** 色温度（-50:クール青み 〜 +50:暖かみ、既定0） */
+  warmth?: number;
+  /** 光のにじみ・ソフト発光（0〜100%、既定0） */
+  bloom?: number;
+  /** 周辺を暗くして主役を引き立てる（0〜100%、既定0） */
+  vignette?: number;
+  /** フィルム粒子・アナログ質感（0〜100%、既定0） */
+  grain?: number;
   caption?: string;
 }
 

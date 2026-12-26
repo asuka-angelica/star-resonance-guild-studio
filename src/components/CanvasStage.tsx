@@ -92,6 +92,7 @@ export const CanvasStage: React.FC<CanvasStageProps> = ({ compactTop = false }) 
   const [guides, setGuides] = useState<SnapGuide[]>([]);
   const [dragState, setDragState] = useState<DragMode>(null);
   const [editingTextId, setEditingTextId] = useState<string | null>(null);
+  const editingBeforeRef = useRef<Project | null>(null);
   const [isDragOverFile, setIsDragOverFile] = useState(false);
   const [fontTick, setFontTick] = useState(0);
 
@@ -153,14 +154,14 @@ export const CanvasStage: React.FC<CanvasStageProps> = ({ compactTop = false }) 
     };
   }, [assets]);
 
-  // 初回フィット表示（PCでは広々と見やすく、スマホのドロワー展開時は上半分へぴったり収める）
+  // 初回フィット表示（PCではズームバー＆下部ヒントと見切れないよう十分な余白を確保、スマホのドロワー展開時は上半分へ収める）
   const fitToViewport = useCallback(() => {
     if (!containerRef.current || !project) return;
     const rect = containerRef.current.getBoundingClientRect();
     const isNarrow = rect.width < 520;
-    const padX = isNarrow ? 24 : 36;
+    const padX = isNarrow ? 28 : 48;
     const effectiveH = compactTop && rect.width < 1024 ? rect.height * 0.44 : rect.height;
-    const padY = isNarrow ? 58 : 84;
+    const padY = isNarrow ? 104 : 164;
     const availW = Math.max(150, rect.width - padX);
     const availH = Math.max(110, effectiveH - padY);
     const nextZoom = Math.min(availW / project.width, availH / project.height, 1);
@@ -367,8 +368,26 @@ export const CanvasStage: React.FC<CanvasStageProps> = ({ compactTop = false }) 
     };
   };
 
+  const finishInlineTextEdit = useCallback(() => {
+    if (editingBeforeRef.current && project && editingTextId) {
+      const beforeEl = editingBeforeRef.current.elements.find((e) => e.id === editingTextId);
+      const afterEl = project.elements.find((e) => e.id === editingTextId);
+      if (
+        beforeEl &&
+        afterEl &&
+        beforeEl.type === 'text' &&
+        afterEl.type === 'text' &&
+        beforeEl.text !== afterEl.text
+      ) {
+        commitHistoryCheckpoint(editingBeforeRef.current);
+      }
+    }
+    editingBeforeRef.current = null;
+    setEditingTextId(null);
+  }, [project, editingTextId, commitHistoryCheckpoint]);
+
   const handleStagePointerDown = (e: React.PointerEvent) => {
-    if (editingTextId) setEditingTextId(null);
+    if (editingTextId) finishInlineTextEdit();
     const { x, y } = clientToCanvas(e.clientX, e.clientY);
     const hit = hitTestElement(project.elements, x, y);
     if (!hit) {
@@ -395,6 +414,7 @@ export const CanvasStage: React.FC<CanvasStageProps> = ({ compactTop = false }) 
     if (!hit) return;
     selectElement(hit.id);
     if (hit.type === 'text' && !hit.locked) {
+      editingBeforeRef.current = JSON.parse(JSON.stringify(project)) as Project;
       setEditingTextId(hit.id);
     } else if (hit.type === 'image') {
       replaceImageInputRef.current?.click();
@@ -514,6 +534,16 @@ export const CanvasStage: React.FC<CanvasStageProps> = ({ compactTop = false }) 
           | undefined)
       : undefined;
 
+  const handleStageWheel = useCallback(
+    (e: React.WheelEvent<HTMLDivElement>) => {
+      if (!e.ctrlKey && !e.metaKey) return;
+      e.preventDefault();
+      const delta = e.deltaY < 0 ? 0.08 : -0.08;
+      setZoom(Number(Math.min(2, Math.max(0.08, zoom + delta)).toFixed(3)));
+    },
+    [zoom, setZoom]
+  );
+
   const displayW = Math.round(project.width * zoom);
   const displayH = Math.round(project.height * zoom);
   const toolbarInsideTop = selectedElement ? selectedElement.y * zoom < 52 : false;
@@ -521,16 +551,20 @@ export const CanvasStage: React.FC<CanvasStageProps> = ({ compactTop = false }) 
   return (
     <div
       ref={containerRef}
+      onWheel={handleStageWheel}
       onDragOver={(e) => {
         e.preventDefault();
         setIsDragOverFile(true);
       }}
       onDragLeave={() => setIsDragOverFile(false)}
       onDrop={handleDropFile}
-      className={`relative flex flex-1 flex-col items-center overflow-auto bg-[#DDE4EE] p-3 select-none sm:p-4 ${
-        compactTop ? 'justify-start pt-2 lg:justify-center' : 'justify-center'
-      }`}
+      className="relative flex flex-1 flex-col items-center overflow-auto bg-[#DDE4EE] p-3 select-none sm:p-4"
     >
+      <div
+        className={`flex flex-col items-center ${
+          compactTop ? 'mt-0 lg:my-auto' : 'my-auto'
+        }`}
+      >
       {/* 上部ミニ操作バー（ズーム・スナップ切替） */}
       <div className="mb-3 flex flex-wrap items-center justify-center gap-2 rounded-full border border-slate-300/80 bg-white/95 px-3 py-1.5 text-xs font-bold text-slate-700 shadow-xs backdrop-blur">
         <button
@@ -559,6 +593,8 @@ export const CanvasStage: React.FC<CanvasStageProps> = ({ compactTop = false }) 
         <span className="h-4 w-px bg-slate-200" />
         <button
           onClick={() => setSnapEnabled(!snapEnabled)}
+          aria-label={`ピタッと整列ガイド ${snapEnabled ? 'ON' : 'OFF'}`}
+          title="ピタッと整列ガイドのON/OFF"
           className={`inline-flex items-center gap-1 rounded-full px-2.5 py-1 transition ${
             snapEnabled
               ? 'bg-blue-100 text-blue-700'
@@ -711,13 +747,19 @@ export const CanvasStage: React.FC<CanvasStageProps> = ({ compactTop = false }) 
           </div>
         )}
 
-        {/* ダブルクリック直接文字編集オーバーレイ */}
+        {/* ダブルクリック直接文字編集オーバーレイ（Escapeで確定・Undo履歴対応） */}
         {editingTextEl && (
           <textarea
             autoFocus
             value={editingTextEl.text}
             onChange={(e) => updateElement(editingTextEl.id, { text: e.target.value }, false)}
-            onBlur={() => setEditingTextId(null)}
+            onKeyDown={(e) => {
+              if (e.key === 'Escape') {
+                e.preventDefault();
+                finishInlineTextEdit();
+              }
+            }}
+            onBlur={finishInlineTextEdit}
             style={{
               left: editingTextEl.x * zoom,
               top: editingTextEl.y * zoom,
@@ -744,11 +786,12 @@ export const CanvasStage: React.FC<CanvasStageProps> = ({ compactTop = false }) 
 
       {/* 下部ワンポイント操作ヒント（回転ハンドルと重ならないよう余白を確保） */}
       <p className="mt-10 hidden text-center text-[11px] font-medium text-slate-600 sm:block">
-        💡 ドラッグで自由移動・四隅で大きさ変更・下の丸で回転・文字ダブルクリックで直接入力・スクショをそのままドロップもOK
+        💡 ドラッグで自由移動・四隅で大きさ変更・下の丸で回転・文字ダブルクリックで直接入力・Ctrl＋ホイールで拡大縮小もOK
       </p>
       <p className="mt-6 text-center text-[11px] font-medium text-slate-600 sm:hidden">
         💡 タップで選択・指ドラッグで移動・下のメニューから写真や文字を編集できます
       </p>
+      </div>
 
       <input
         ref={replaceImageInputRef}

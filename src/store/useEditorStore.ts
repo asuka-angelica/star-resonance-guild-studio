@@ -113,10 +113,14 @@ export const useEditorStore = create<EditorState>((set, get) => ({
   historyFuture: [],
 
   openProject: (project, assets) => {
+    const cloned = cloneProject(project);
+    const firstEditableText = cloned.elements.find(
+      (e) => e.type === 'text' && e.visible && !e.locked
+    );
     set({
-      project: cloneProject(project),
+      project: cloned,
       assets: { ...assets },
-      selectedId: null,
+      selectedId: firstEditableText ? firstEditableText.id : null,
       historyPast: [],
       historyFuture: [],
       saveStatus: 'saved',

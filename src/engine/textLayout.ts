@@ -315,7 +315,7 @@ function drawGlyphs(
     return;
   }
 
-  ctx.textAlign = 'left';
+  const curve = el.curveStrength ?? 0;
   ctx.textBaseline = 'middle';
   (layout.lines ?? ['']).forEach((line, idx) => {
     const lw = measureLineWidth(ctx, line, el.letterSpacing);
@@ -323,8 +323,96 @@ function drawGlyphs(
     if (el.align === 'center') lx = layout.innerX + (layout.innerW - lw) / 2;
     else if (el.align === 'right') lx = layout.innerX + layout.innerW - lw;
     const ly = (layout.startY ?? 0) + idx * (layout.lineH ?? el.fontSize);
+
+    if (Math.abs(curve) >= 1 && line.length > 1) {
+      // 湾曲アーチ文字（正の値＝上向きアーチ、負の値＝下向きスマイル）
+      const chars = Array.from(line);
+      const radius = Math.max(lw * 0.65, (Math.max(260, layout.innerW) * 18) / Math.abs(curve));
+      const sign = curve > 0 ? 1 : -1;
+      const centerX = lx + lw / 2 + offsetX;
+      const centerY = ly + offsetY + sign * radius;
+      ctx.textAlign = 'center';
+
+      let walked = 0;
+      for (let i = 0; i < chars.length; i++) {
+        const ch = chars[i];
+        const cw = ctx.measureText(ch).width;
+        const charCenter = walked + cw / 2;
+        const arcOffset = charCenter - lw / 2;
+        const theta = (arcOffset / radius) * sign;
+        const px = centerX + Math.sin(theta) * radius;
+        const py = centerY - sign * Math.cos(theta) * radius;
+
+        ctx.save();
+        ctx.translate(px, py);
+        ctx.rotate(theta);
+        if (mode === 'stroke') ctx.strokeText(ch, 0, 0);
+        else ctx.fillText(ch, 0, 0);
+        ctx.restore();
+
+        walked += cw + el.letterSpacing;
+      }
+      return;
+    }
+
+    ctx.textAlign = 'left';
     drawSpacedLine(ctx, line, lx + offsetX, ly + offsetY, el.letterSpacing, mode);
   });
+}
+
+/**
+ * 質感テクスチャ描画の軽量LRUキャッシュ（ドラッグ移動・回転時の毎フレーム再生成をゼロにして60fps維持）
+ */
+const MAX_TEX_CACHE = 24;
+const texturedGlyphCache = new Map<string, HTMLCanvasElement>();
+
+function buildTexturedGlyphCacheKey(el: TextElement, texture: TextTextureType): string {
+  return [
+    texture,
+    el.text,
+    el.fontFamily,
+    el.fontSize,
+    el.fontWeight,
+    el.writingMode,
+    el.align,
+    el.letterSpacing,
+    el.lineHeight,
+    el.curveStrength ?? 0,
+    Math.round(el.width),
+    Math.round(el.height),
+    el.fillMode,
+    el.color,
+    el.gradientFrom,
+    el.gradientMid ?? '',
+    el.gradientTo,
+    el.gradientAngle,
+    el.plateEnabled ? `${el.platePaddingX}:${el.platePaddingY}` : 'np',
+  ].join('|');
+}
+
+function getCachedTexturedGlyphCanvas(
+  el: TextElement,
+  layout: ComputedLayout,
+  baseFill: string | CanvasGradient,
+  texture: TextTextureType
+): HTMLCanvasElement | null {
+  const key = buildTexturedGlyphCacheKey(el, texture);
+  const hit = texturedGlyphCache.get(key);
+  if (hit) {
+    // LRU更新
+    texturedGlyphCache.delete(key);
+    texturedGlyphCache.set(key, hit);
+    return hit;
+  }
+  const rendered = renderTexturedGlyphCanvas(el, layout, baseFill, texture);
+  if (rendered) {
+    if (texturedGlyphCache.size >= MAX_TEX_CACHE) {
+      const oldestKey = texturedGlyphCache.keys().next().value;
+      if (oldestKey !== undefined) texturedGlyphCache.delete(oldestKey);
+    }
+    texturedGlyphCache.set(key, rendered);
+  }
+  return rendered;
 }
 
 /**
@@ -526,6 +614,100 @@ function renderTexturedGlyphCanvas(
     gloss.addColorStop(1, 'rgba(255,255,255,0)');
     octx.fillStyle = gloss;
     octx.fillRect(0, 0, cw, ch);
+  } else if (texture === 'sakura-petal') {
+    // 桜吹雪＆パールピンク内蔵
+    const sk = octx.createLinearGradient(0, pad, 0, ch - pad);
+    sk.addColorStop(0, '#fff5f7');
+    sk.addColorStop(0.35, '#fbcfe8');
+    sk.addColorStop(0.68, '#f472b6');
+    sk.addColorStop(1, '#be185d');
+    octx.fillStyle = sk;
+    octx.fillRect(0, 0, cw, ch);
+
+    // 淡いパール光沢帯
+    const shimmer = octx.createLinearGradient(0, 0, cw, ch);
+    shimmer.addColorStop(0, 'rgba(255,255,255,0.45)');
+    shimmer.addColorStop(0.5, 'rgba(255,255,255,0)');
+    shimmer.addColorStop(1, 'rgba(254,240,138,0.3)');
+    octx.fillStyle = shimmer;
+    octx.fillRect(0, 0, cw, ch);
+
+    // 文字の中を舞う花びら片
+    for (let i = 0; i < 65; i++) {
+      const px = pseudoRand(i * 5 + 111) * cw;
+      const py = pseudoRand(i * 5 + 112) * ch;
+      const rx = 2.5 + pseudoRand(i * 5 + 113) * 5.2;
+      const ry = rx * 0.55;
+      octx.save();
+      octx.translate(px, py);
+      octx.rotate(pseudoRand(i * 5 + 114) * Math.PI);
+      octx.fillStyle =
+        i % 3 === 0 ? 'rgba(255,255,255,0.85)' : 'rgba(253,242,248,0.68)';
+      octx.beginPath();
+      octx.ellipse(0, 0, rx, ry, 0, 0, Math.PI * 2);
+      octx.fill();
+      octx.restore();
+    }
+  } else if (texture === 'fire-ember') {
+    // 紅蓮フレイム＆火の粉内蔵（攻略・ギルドハント向け）
+    const fg = octx.createLinearGradient(0, pad, 0, ch - pad);
+    fg.addColorStop(0, '#fef9c3');
+    fg.addColorStop(0.26, '#fbbf24');
+    fg.addColorStop(0.54, '#f97316');
+    fg.addColorStop(0.8, '#dc2626');
+    fg.addColorStop(1, '#7f1d1d');
+    octx.fillStyle = fg;
+    octx.fillRect(0, 0, cw, ch);
+
+    // ゆらめく炎の斜めハイライト
+    for (let i = 0; i < 10; i++) {
+      const fx = pseudoRand(i * 4 + 211) * cw;
+      const fw = 18 + pseudoRand(i * 4 + 212) * 34;
+      octx.fillStyle = i % 2 === 0 ? 'rgba(254,240,138,0.28)' : 'rgba(239,68,68,0.24)';
+      octx.beginPath();
+      octx.moveTo(fx, ch);
+      octx.quadraticCurveTo(fx + fw * 0.5, ch * 0.45, fx - fw * 0.3, 0);
+      octx.lineTo(fx + fw * 0.7, 0);
+      octx.quadraticCurveTo(fx + fw * 1.1, ch * 0.5, fx + fw, ch);
+      octx.closePath();
+      octx.fill();
+    }
+
+    // 舞い上がる火の粉
+    for (let i = 0; i < 130; i++) {
+      const ex = pseudoRand(i * 3 + 241) * cw;
+      const ey = pseudoRand(i * 3 + 242) * ch;
+      const er = 0.9 + pseudoRand(i * 3 + 243) * 2.5;
+      octx.fillStyle =
+        i % 3 === 0 ? 'rgba(255,255,255,0.92)' : 'rgba(254,240,138,0.85)';
+      octx.beginPath();
+      octx.arc(ex, ey, er, 0, Math.PI * 2);
+      octx.fill();
+    }
+  } else if (texture === 'watercolor') {
+    // 水彩にじみ（やわらかマルチパステル）
+    const baseWc = octx.createLinearGradient(0, 0, cw, ch);
+    baseWc.addColorStop(0, '#e0f2fe');
+    baseWc.addColorStop(0.5, '#fce7f3');
+    baseWc.addColorStop(1, '#ede9fe');
+    octx.fillStyle = baseWc;
+    octx.fillRect(0, 0, cw, ch);
+
+    const wcPal = ['56, 189, 248', '244, 114, 182', '167, 139, 250', '52, 211, 153', '251, 191, 36'];
+    for (let i = 0; i < 18; i++) {
+      const wx = pseudoRand(i * 4 + 311) * cw;
+      const wy = pseudoRand(i * 4 + 312) * ch;
+      const wr = Math.max(26, el.fontSize * (0.45 + pseudoRand(i * 4 + 313) * 0.75));
+      const rgb = wcPal[i % wcPal.length];
+      const wg = octx.createRadialGradient(wx, wy, 0, wx, wy, wr);
+      wg.addColorStop(0, `rgba(${rgb}, 0.52)`);
+      wg.addColorStop(0.7, `rgba(${rgb}, 0.22)`);
+      wg.addColorStop(1, `rgba(${rgb}, 0)`);
+      octx.fillStyle = wg;
+      octx.beginPath();
+      octx.arc(wx, wy, wr, 0, Math.PI * 2);
+      octx.fill();
+    }
   }
 
   // 3. 文字ストロークの上辺ハイライト（積雪キャップ or 立体ベベル光沢）＋ 下辺内側シャドウ
@@ -674,7 +856,7 @@ export function drawTextElement(ctx: CanvasRenderingContext2D, el: TextElement) 
   // 4. 文字塗り（通常塗り OR 独自プロシージャル質感＋内側ベベル）
   const texture = el.textTexture ?? 'none';
   if (texture !== 'none') {
-    const texCanvas = renderTexturedGlyphCanvas(el, layout, fillStyle, texture);
+    const texCanvas = getCachedTexturedGlyphCanvas(el, layout, fillStyle, texture);
     if (texCanvas) {
       ctx.drawImage(texCanvas, -16, -16);
     }

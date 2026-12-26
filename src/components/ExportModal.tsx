@@ -29,6 +29,7 @@ export const ExportModal: React.FC<ExportModalProps> = ({ onClose }) => {
   );
   const [postText, setPostText] = useState('');
   const [copied, setCopied] = useState(false);
+  const [savedFileName, setSavedFileName] = useState<string | null>(null);
 
   useEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => {
@@ -75,7 +76,9 @@ export const ExportModal: React.FC<ExportModalProps> = ({ onClose }) => {
     const url = previewUrl || (await renderExportDataUrl(project, assets, format));
     const safeName = (project.name || 'star_resonance_guild').replace(/[\\/:*?"<>|]/g, '_');
     const ext = format === 'png' ? 'png' : 'jpg';
-    triggerDownloadDataUrl(url, `${safeName}.${ext}`);
+    const fileName = `${safeName}.${ext}`;
+    triggerDownloadDataUrl(url, fileName);
+    setSavedFileName(fileName);
   };
 
   const handleCopyPostText = async () => {
@@ -184,6 +187,15 @@ export const ExportModal: React.FC<ExportModalProps> = ({ onClose }) => {
                   <FileDown className="h-4 w-4" />
                   次回使いまわし用に編集ファイルも保存
                 </button>
+
+                {savedFileName && (
+                  <div className="rounded-xl border border-emerald-200 bg-emerald-50 p-2.5 text-[11px] leading-relaxed text-emerald-900">
+                    <p className="font-extrabold">✅ 「{savedFileName}」を保存しました！</p>
+                    <p className="mt-0.5 text-emerald-800">
+                      ブラウザの「ダウンロード」フォルダに入ります（iPhoneは「ファイル」アプリ→ダウンロードから写真へ保存できます）。
+                    </p>
+                  </div>
+                )}
               </div>
             </div>
           </div>

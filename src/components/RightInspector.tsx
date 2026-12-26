@@ -6,6 +6,8 @@ import {
   ChevronDown,
   ChevronRight,
   ImagePlus,
+  RotateCcw,
+  Search,
   Sparkles,
 } from 'lucide-react';
 import { useEditorStore } from '../store/useEditorStore';
@@ -15,7 +17,6 @@ import {
   ImageElement,
   ImageFrameStyle,
   InfoCardElement,
-  PhotoFilterPreset,
   ShapeElement,
   TextElement,
   TextTextureType,
@@ -26,7 +27,8 @@ import {
   FONT_OPTIONS,
   FontCategory,
 } from '../constants/fonts';
-import { TEXT_STYLE_PRESETS } from '../constants/textPresets';
+import { TEXT_STYLE_PRESETS, TextPresetCategory } from '../constants/textPresets';
+import { PHOTO_FILTER_OPTIONS, PhotoFilterCategory } from '../constants/photoFilters';
 import { optimizeUploadedImageFile } from '../storage/projectDb';
 import { LeftTabId } from './LeftToolRail';
 
@@ -59,7 +61,7 @@ export const RightInspector: React.FC<RightInspectorProps> = ({
             <h3 className="text-sm font-extrabold text-slate-900">選び方・編集のコツ</h3>
             <ul className="mt-2.5 space-y-2 text-xs leading-relaxed text-slate-600">
               <li>
-                ・画面上の<strong>文字やスクショをクリック</strong>すると、ここにフォントや色の設定が表示されます。
+                ・画面上の<strong>文字やスクショをクリック</strong>すると、ここに文字の形・色・大きさの設定が表示されます。
               </li>
               <li>
                 ・<strong>ドラッグ</strong>で好きな場所へ移動、四隅の丸でサイズ変更、下の回転マークで傾けられます。
@@ -82,7 +84,11 @@ export const RightInspector: React.FC<RightInspectorProps> = ({
               onClick={() => onJumpLeftTab('guild')}
               className="w-full rounded-xl border border-slate-200 bg-white px-3 py-2.5 text-left text-xs font-bold text-slate-800 hover:border-blue-400 hover:bg-blue-50/40"
             >
-              📋 ギルド名・ID・募集要項をまとめて入力 →
+              {project.purpose === 'new-year'
+                ? '🎍 年賀状の賀詞・あいさつをまとめて編集 →'
+                : project.purpose === 'ss-event'
+                  ? '📸 SS集会の日時・場所・注意事項を入力 →'
+                  : '📋 ギルド名・ID・募集要項をまとめて入力 →'}
             </button>
             <button
               onClick={() => onJumpLeftTab('text')}
@@ -172,7 +178,27 @@ const TextInspector: React.FC<{
   setShowAdvanced: (v: boolean) => void;
   onChange: (patch: Partial<TextElement>, history?: boolean) => void;
 }> = ({ el, fontCategory, setFontCategory, showAdvanced, setShowAdvanced, onChange }) => {
-  const fonts = FONT_OPTIONS.filter((f) => fontCategory === 'all' || f.category === fontCategory);
+  const [fontSearch, setFontSearch] = useState('');
+  const [presetTab, setPresetTab] = useState<'featured' | TextPresetCategory | 'all'>('featured');
+
+  const query = fontSearch.trim().toLowerCase();
+  const fonts = FONT_OPTIONS.filter((f) => {
+    if (fontCategory !== 'all' && f.category !== fontCategory) return false;
+    if (!query) return true;
+    return (
+      f.label.toLowerCase().includes(query) ||
+      f.family.toLowerCase().includes(query) ||
+      f.description.toLowerCase().includes(query)
+    );
+  });
+
+  const visiblePresets = TEXT_STYLE_PRESETS.filter((p) => {
+    if (presetTab === 'all') return true;
+    if (presetTab === 'featured') return Boolean(p.featured);
+    return p.category === presetTab;
+  });
+  const currentFontLabel =
+    FONT_OPTIONS.find((f) => f.family === el.fontFamily)?.label ?? el.fontFamily;
 
   return (
     <div className="space-y-4">
@@ -182,14 +208,14 @@ const TextInspector: React.FC<{
       <label className="block">
         <span className="mb-1 block text-xs font-bold text-slate-700">表示する文章</span>
         <textarea
-          rows={3}
+          rows={2}
           value={el.text}
           onChange={(e) => onChange({ text: e.target.value }, false)}
-          className="w-full rounded-xl border border-slate-300 bg-white p-2.5 text-sm font-medium text-slate-900 focus:border-blue-500 focus:outline-none"
+          className="w-full rounded-xl border border-slate-300 bg-white p-2 text-sm font-medium text-slate-900 focus:border-blue-500 focus:outline-none"
         />
       </label>
 
-      {/* 文字色（単色／グラデーション）を上部に配置してすぐ変更できるように */}
+      {/* 文字色（単色／グラデーション） */}
       <div className="space-y-2 rounded-xl border border-slate-200 bg-slate-50/80 p-2.5">
         <div className="flex items-center justify-between">
           <span className="text-xs font-extrabold text-slate-800">文字の色（自由に変更）</span>
@@ -265,11 +291,16 @@ const TextInspector: React.FC<{
         </label>
       </div>
 
-      {/* 文字内部の質感テクスチャ＆立体3Dベベル（独自描画・権利フリー） */}
+      {/* 文字内部の質感テクスチャ（9種）＆立体3D */}
       <div className="space-y-2 rounded-xl border border-indigo-100 bg-indigo-50/50 p-2.5">
-        <span className="block text-xs font-extrabold text-indigo-900">
-          文字の質感テクスチャ＆立体3D
-        </span>
+        <div className="flex items-center justify-between">
+          <span className="text-xs font-extrabold text-indigo-900">
+            文字の質感テクスチャ＆立体3D
+          </span>
+          <span className="rounded bg-white/80 px-1.5 py-0.5 text-[10px] font-bold text-indigo-700">
+            9種類
+          </span>
+        </div>
         <div className="grid grid-cols-3 gap-1">
           {(
             [
@@ -277,14 +308,17 @@ const TextInspector: React.FC<{
               { id: 'frost-snow', label: '❄ 積雪＆氷結' },
               { id: 'gold-foil', label: '✨ 金箔ラメ' },
               { id: 'galaxy', label: '🌌 星空内蔵' },
+              { id: 'sakura-petal', label: '🌸 桜吹雪' },
+              { id: 'fire-ember', label: '🔥 紅蓮炎' },
               { id: 'hologram', label: '🌈 プリズム' },
+              { id: 'watercolor', label: '🎨 水彩' },
               { id: 'metallic-bevel', label: '💎 立体ツヤ' },
             ] as { id: TextTextureType; label: string }[]
           ).map((tx) => (
             <button
               key={tx.id}
               onClick={() => onChange({ textTexture: tx.id }, true)}
-              className={`whitespace-nowrap rounded-lg border px-1.5 py-1.5 text-[10.5px] font-bold transition ${
+              className={`whitespace-nowrap rounded-lg border px-1 py-1.5 text-[10.5px] font-bold transition ${
                 (el.textTexture ?? 'none') === tx.id
                   ? 'border-indigo-600 bg-indigo-600 text-white shadow-xs'
                   : 'border-slate-200 bg-white text-slate-700 hover:bg-slate-50'
@@ -304,14 +338,37 @@ const TextInspector: React.FC<{
         />
       </div>
 
-      {/* ワンクリック文字デザイン */}
-      <div>
-        <div className="mb-1.5 flex items-center gap-1 text-xs font-extrabold text-slate-800">
-          <Sparkles className="h-3.5 w-3.5 text-blue-600" />
-          ワンクリック文字加工
+      {/* ワンクリック文字デザイン（カテゴリ切替でスッキリ表示） */}
+      <div className="space-y-2">
+        <div className="flex items-center justify-between">
+          <div className="flex items-center gap-1 text-xs font-extrabold text-slate-800">
+            <Sparkles className="h-3.5 w-3.5 text-blue-600" />
+            ワンクリック文字加工
+          </div>
+          <div className="flex gap-0.5 rounded-lg bg-slate-100 p-0.5 text-[10px] font-bold">
+            {(
+              [
+                { id: 'featured', label: '人気' },
+                { id: 'texture', label: '質感' },
+                { id: 'classic', label: '定番' },
+                { id: 'all', label: '全部' },
+              ] as const
+            ).map((t) => (
+              <button
+                key={t.id}
+                type="button"
+                onClick={() => setPresetTab(t.id)}
+                className={`rounded px-1.5 py-0.5 transition ${
+                  presetTab === t.id ? 'bg-white text-blue-700 shadow-2xs' : 'text-slate-600'
+                }`}
+              >
+                {t.label}
+              </button>
+            ))}
+          </div>
         </div>
         <div className="grid grid-cols-2 gap-1.5">
-          {TEXT_STYLE_PRESETS.map((preset) => (
+          {visiblePresets.map((preset) => (
             <button
               key={preset.id}
               onClick={() => onChange(preset.patch, true)}
@@ -334,25 +391,43 @@ const TextInspector: React.FC<{
         </div>
       </div>
 
-      {/* デザインフォント選択（実物プレビュー付き） */}
+      {/* デザインフォント選択（24書体・検索＆カテゴリ絞り込み付きで迷わない） */}
       <div className="space-y-2 border-t border-slate-200 pt-3">
-        <label className="block text-xs font-extrabold text-slate-800">
-          フォント（16種類のデザイン書体）
-        </label>
+        <div className="flex items-center justify-between gap-2">
+          <label className="text-xs font-extrabold text-slate-800">
+            フォント（{FONT_OPTIONS.length}種類のデザイン書体）
+          </label>
+          <span className="max-w-[120px] truncate rounded bg-blue-50 px-1.5 py-0.5 text-[10px] font-bold text-blue-700">
+            {currentFontLabel}
+          </span>
+        </div>
+
+        {/* キーワード検索 */}
+        <div className="relative">
+          <Search className="pointer-events-none absolute left-2.5 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-slate-400" />
+          <input
+            type="text"
+            value={fontSearch}
+            onChange={(e) => setFontSearch(e.target.value)}
+            placeholder="書体名・雰囲気でさがす（例：明朝、筆、手書き）"
+            className="w-full rounded-lg border border-slate-200 bg-slate-50 py-1.5 pl-8 pr-2.5 text-[11px] text-slate-800 placeholder:text-slate-400 focus:border-blue-500 focus:bg-white focus:outline-none"
+          />
+        </div>
+
         <div className="flex flex-wrap gap-1">
           <button
             onClick={() => setFontCategory('all')}
-            className={`rounded-full px-2 py-0.5 text-[11px] font-bold ${
+            className={`rounded-full px-2 py-0.5 text-[10.5px] font-bold ${
               fontCategory === 'all' ? 'bg-blue-600 text-white' : 'bg-slate-100 text-slate-600'
             }`}
           >
-            すべて
+            すべて({FONT_OPTIONS.length})
           </button>
           {(Object.keys(FONT_CATEGORY_LABELS) as FontCategory[]).map((cat) => (
             <button
               key={cat}
               onClick={() => setFontCategory(cat)}
-              className={`rounded-full px-2 py-0.5 text-[11px] font-bold ${
+              className={`rounded-full px-2 py-0.5 text-[10.5px] font-bold ${
                 fontCategory === cat ? 'bg-blue-600 text-white' : 'bg-slate-100 text-slate-600'
               }`}
             >
@@ -362,32 +437,40 @@ const TextInspector: React.FC<{
         </div>
 
         <div className="max-h-48 space-y-1 overflow-y-auto rounded-xl border border-slate-200 bg-slate-50 p-1.5">
-          {fonts.map((f) => {
-            const active = el.fontFamily === f.family;
-            return (
-              <button
-                key={f.family}
-                onClick={() => onChange({ fontFamily: f.family, fontWeight: f.defaultWeight }, true)}
-                className={`flex w-full flex-col rounded-lg px-2.5 py-2 text-left transition ${
-                  active
-                    ? 'bg-blue-600 text-white shadow-xs'
-                    : 'bg-white text-slate-800 hover:bg-blue-50'
-                }`}
-              >
-                <span
-                  style={{ fontFamily: `"${f.family}", sans-serif` }}
-                  className="truncate text-sm"
+          {fonts.length === 0 ? (
+            <p className="py-4 text-center text-xs text-slate-500">
+              条件に合うフォントがありません
+            </p>
+          ) : (
+            fonts.map((f) => {
+              const active = el.fontFamily === f.family;
+              return (
+                <button
+                  key={f.family}
+                  onClick={() =>
+                    onChange({ fontFamily: f.family, fontWeight: f.defaultWeight }, true)
+                  }
+                  className={`flex w-full flex-col rounded-lg px-2.5 py-1.5 text-left transition ${
+                    active
+                      ? 'bg-blue-600 text-white shadow-xs'
+                      : 'bg-white text-slate-800 hover:bg-blue-50'
+                  }`}
                 >
-                  {f.label} — {f.sample}
-                </span>
-                <span
-                  className={`mt-0.5 text-[10px] ${active ? 'text-blue-100' : 'text-slate-500'}`}
-                >
-                  {f.description}
-                </span>
-              </button>
-            );
-          })}
+                  <span
+                    style={{ fontFamily: `"${f.family}", sans-serif` }}
+                    className="truncate text-sm"
+                  >
+                    {f.label} — {f.sample}
+                  </span>
+                  <span
+                    className={`mt-0.5 text-[10px] ${active ? 'text-blue-100' : 'text-slate-500'}`}
+                  >
+                    {f.description}
+                  </span>
+                </button>
+              );
+            })
+          )}
         </div>
       </div>
 
@@ -599,17 +682,27 @@ const TextInspector: React.FC<{
         )}
       </div>
 
-      {/* 細かい調整（折りたたみ） */}
+      {/* 細かい調整（折りたたみ：カーブ・字間・行間・傾き） */}
       <div className="border-t border-slate-200 pt-3">
         <button
           onClick={() => setShowAdvanced(!showAdvanced)}
           className="flex w-full items-center justify-between text-xs font-extrabold text-slate-700"
         >
-          <span>詳しい調整（字間・行間・傾き）</span>
+          <span>詳しい調整（カーブ・字間・行間・傾き）</span>
           {showAdvanced ? <ChevronDown className="h-4 w-4" /> : <ChevronRight className="h-4 w-4" />}
         </button>
         {showAdvanced && (
           <div className="mt-3 space-y-2.5">
+            {el.writingMode === 'horizontal' && (
+              <PropSlider
+                label="文字のカーブ（アーチ）"
+                value={el.curveStrength ?? 0}
+                min={-25}
+                max={25}
+                unit=""
+                onChange={(v) => onChange({ curveStrength: v }, false)}
+              />
+            )}
             <PropSlider
               label="文字の間隔"
               value={el.letterSpacing}
@@ -654,181 +747,349 @@ const ImageInspector: React.FC<{
   el: ImageElement;
   onPickImage: () => void;
   onChange: (patch: Partial<ImageElement>, history?: boolean) => void;
-}> = ({ el, onPickImage, onChange }) => (
-  <div className="space-y-4">
-    <h3 className="text-sm font-extrabold text-slate-900">スクショの編集</h3>
+}> = ({ el, onPickImage, onChange }) => {
+  const [filterCategory, setFilterCategory] = useState<PhotoFilterCategory>('all');
+  const [showProRetouch, setShowProRetouch] = useState(false);
+  const [showCropControls, setShowCropControls] = useState(false);
 
-    <button
-      onClick={onPickImage}
-      className="flex w-full items-center justify-center gap-2 rounded-xl bg-blue-600 px-3 py-3 text-sm font-extrabold text-white shadow-xs hover:bg-blue-700"
-    >
-      <ImagePlus className="h-4 w-4" />
-      {el.assetId ? '別のスクショに差し替える' : 'スクショを選ぶ'}
-    </button>
+  const visibleFilters = PHOTO_FILTER_OPTIONS.filter(
+    (pf) =>
+      filterCategory === 'all' ||
+      pf.id === 'none' ||
+      pf.category === filterCategory
+  );
 
-    <div className="space-y-2 border-t border-slate-200 pt-3">
-      <p className="text-xs font-extrabold text-slate-800">写真のフレーム（枠）</p>
-      <div className="grid grid-cols-2 gap-1.5">
-        {(
-          [
-            { id: 'none', label: '枠なし' },
-            { id: 'rounded', label: '角丸フレーム' },
-            { id: 'rpg', label: 'RPG風枠' },
-            { id: 'polaroid', label: 'ポラロイド風' },
-            { id: 'diagonal', label: '斜めカット' },
-          ] as { id: ImageFrameStyle; label: string }[]
-        ).map((f) => (
-          <button
-            key={f.id}
-            onClick={() => onChange({ frameStyle: f.id }, true)}
-            className={`rounded-lg border px-2 py-2 text-xs font-bold ${
-              el.frameStyle === f.id
-                ? 'border-blue-600 bg-blue-50 text-blue-700'
-                : 'border-slate-200 bg-white text-slate-700 hover:bg-slate-50'
-            }`}
-          >
-            {f.label}
-          </button>
-        ))}
-      </div>
+  const hasCustomRetouch =
+    el.brightness !== 100 ||
+    el.contrast !== 100 ||
+    el.blur !== 0 ||
+    (el.saturation ?? 100) !== 100 ||
+    (el.warmth ?? 0) !== 0 ||
+    (el.bloom ?? 0) !== 0 ||
+    (el.vignette ?? 0) !== 0 ||
+    (el.grain ?? 0) !== 0 ||
+    (el.photoFilter ?? 'none') !== 'none';
 
-      {el.frameStyle === 'polaroid' && (
-        <label className="block pt-1">
-          <span className="mb-1 block text-xs font-bold text-slate-700">
-            ポラロイド下のメモ文字
-          </span>
-          <input
-            type="text"
-            value={el.caption || ''}
-            onChange={(e) => onChange({ caption: e.target.value }, false)}
-            placeholder="例: みんなでSS撮影会♪"
-            className="w-full rounded-lg border border-slate-300 px-2.5 py-1.5 text-xs"
-          />
-        </label>
-      )}
+  return (
+    <div className="space-y-4">
+      <h3 className="text-sm font-extrabold text-slate-900">スクショの編集</h3>
 
-      {el.frameStyle !== 'none' && (
-        <div className="space-y-2 pt-1">
-          <div className="flex items-center justify-between">
-            <span className="text-xs font-bold text-slate-700">枠の色</span>
-            <input
-              type="color"
-              value={el.borderColor}
-              onChange={(e) => onChange({ borderColor: e.target.value }, false)}
-              className="h-7 w-14 cursor-pointer rounded border border-slate-300"
+      <button
+        onClick={onPickImage}
+        className="flex w-full items-center justify-center gap-2 rounded-xl bg-blue-600 px-3 py-3 text-sm font-extrabold text-white shadow-xs hover:bg-blue-700"
+      >
+        <ImagePlus className="h-4 w-4" />
+        {el.assetId ? '別のスクショに差し替える' : 'スクショを選ぶ'}
+      </button>
+
+      {/* ワンクリック写真フィルター（カテゴリ＆色見本スウォッチ付きで直感選択） */}
+      <div className="space-y-2 border-t border-slate-200 pt-3">
+        <div className="flex items-center justify-between gap-1">
+          <p className="text-xs font-extrabold text-slate-800">
+            ワンクリック写真フィルター（ポスター仕上げ）
+          </p>
+        </div>
+
+        <div className="flex gap-1 rounded-lg bg-slate-100 p-0.5 text-[10.5px] font-bold">
+          {(
+            [
+              { id: 'all', label: `すべて(${PHOTO_FILTER_OPTIONS.length})` },
+              { id: 'clear-emo', label: '透明感・エモ' },
+              { id: 'warm-film', label: 'あたたか・映画' },
+            ] as { id: PhotoFilterCategory; label: string }[]
+          ).map((tab) => (
+            <button
+              key={tab.id}
+              type="button"
+              onClick={() => setFilterCategory(tab.id)}
+              className={`flex-1 rounded-md py-1 transition ${
+                filterCategory === tab.id
+                  ? 'bg-white text-blue-700 shadow-2xs'
+                  : 'text-slate-600 hover:text-slate-900'
+              }`}
+            >
+              {tab.label}
+            </button>
+          ))}
+        </div>
+
+        <div className="grid grid-cols-2 gap-1.5">
+          {visibleFilters.map((pf) => {
+            const active = (el.photoFilter ?? 'none') === pf.id;
+            return (
+              <button
+                key={pf.id}
+                title={pf.hint}
+                onClick={() => onChange({ photoFilter: pf.id }, true)}
+                className={`flex items-center gap-1.5 rounded-lg border px-2 py-1.5 text-left text-[11px] font-bold transition ${
+                  active
+                    ? 'border-blue-600 bg-blue-50 text-blue-700 shadow-2xs'
+                    : 'border-slate-200 bg-white text-slate-700 hover:bg-slate-50'
+                }`}
+              >
+                <span
+                  className="h-3.5 w-3.5 shrink-0 rounded-full border border-slate-300/80"
+                  style={{ background: pf.swatch }}
+                />
+                <span className="truncate">{pf.label}</span>
+              </button>
+            );
+          })}
+        </div>
+
+        {(el.photoFilter ?? 'none') !== 'none' && (
+          <div className="rounded-xl bg-blue-50/60 p-2.5">
+            <PropSlider
+              label="フィルターの効き具合"
+              value={el.filterIntensity ?? 100}
+              min={0}
+              max={100}
+              unit="%"
+              onChange={(v) => onChange({ filterIntensity: v }, false)}
             />
           </div>
-          <PropSlider
-            label="枠の太さ"
-            value={el.borderWidth}
-            min={0}
-            max={24}
-            unit="px"
-            onChange={(v) => onChange({ borderWidth: v }, false)}
-          />
-        </div>
-      )}
-    </div>
+        )}
+      </div>
 
-    {/* ワンクリック写真フィルター */}
-    <div className="space-y-2 border-t border-slate-200 pt-3">
-      <p className="text-xs font-extrabold text-slate-800">ワンクリック写真フィルター（ポスター仕上げ）</p>
-      <div className="grid grid-cols-3 gap-1.5">
-        {(
-          [
-            { id: 'none', label: 'オリジナル' },
-            { id: 'dreamy-glow', label: '✨ 発光グロー' },
-            { id: 'anime-poster', label: '🎬 ポスター' },
-            { id: 'cinematic', label: 'シネマ' },
-            { id: 'pastel', label: 'ふんわり' },
-            { id: 'starlight', label: '星空クール' },
-            { id: 'warm', label: 'あったか' },
-            { id: 'vivid', label: '鮮やか' },
-            { id: 'mono', label: 'モノクロ' },
-          ] as { id: PhotoFilterPreset; label: string }[]
-        ).map((pf) => (
-          <button
-            key={pf.id}
-            onClick={() => onChange({ photoFilter: pf.id }, true)}
-            className={`rounded-lg border px-1.5 py-1.5 text-[11px] font-bold transition ${
-              (el.photoFilter ?? 'none') === pf.id
-                ? 'border-blue-600 bg-blue-50 text-blue-700'
-                : 'border-slate-200 bg-white text-slate-700 hover:bg-slate-50'
-            }`}
-          >
-            {pf.label}
-          </button>
-        ))}
+      {/* 写真のフレーム・切り抜き（8種コンパクトグリッド） */}
+      <div className="space-y-2 border-t border-slate-200 pt-3">
+        <p className="text-xs font-extrabold text-slate-800">写真のフレーム・切り抜き形（8種）</p>
+        <div className="grid grid-cols-4 gap-1">
+          {(
+            [
+              { id: 'none', label: '枠なし' },
+              { id: 'rounded', label: '角丸' },
+              { id: 'rpg', label: 'RPG枠' },
+              { id: 'polaroid', label: 'ポラロイド' },
+              { id: 'diagonal', label: '斜め' },
+              { id: 'circle', label: '丸型' },
+              { id: 'arch', label: 'アーチ窓' },
+              { id: 'film', label: 'フィルム' },
+            ] as { id: ImageFrameStyle; label: string }[]
+          ).map((f) => (
+            <button
+              key={f.id}
+              onClick={() => onChange({ frameStyle: f.id }, true)}
+              className={`whitespace-nowrap rounded-lg border px-1 py-1.5 text-[10.5px] font-bold transition ${
+                el.frameStyle === f.id
+                  ? 'border-blue-600 bg-blue-50 text-blue-700'
+                  : 'border-slate-200 bg-white text-slate-700 hover:bg-slate-50'
+              }`}
+            >
+              {f.label}
+            </button>
+          ))}
+        </div>
+
+        {el.frameStyle === 'polaroid' && (
+          <label className="block pt-1">
+            <span className="mb-1 block text-xs font-bold text-slate-700">
+              ポラロイド下のメモ文字
+            </span>
+            <input
+              type="text"
+              value={el.caption || ''}
+              onChange={(e) => onChange({ caption: e.target.value }, false)}
+              placeholder="例: みんなでSS撮影会♪"
+              className="w-full rounded-lg border border-slate-300 px-2.5 py-1.5 text-xs"
+            />
+          </label>
+        )}
+
+        {el.frameStyle !== 'none' && (
+          <div className="space-y-2 pt-1">
+            <div className="flex items-center justify-between">
+              <span className="text-xs font-bold text-slate-700">枠の色</span>
+              <input
+                type="color"
+                value={el.borderColor}
+                onChange={(e) => onChange({ borderColor: e.target.value }, false)}
+                className="h-7 w-14 cursor-pointer rounded border border-slate-300"
+              />
+            </div>
+            <PropSlider
+              label="枠の太さ"
+              value={el.borderWidth}
+              min={0}
+              max={24}
+              unit="px"
+              onChange={(v) => onChange({ borderWidth: v }, false)}
+            />
+          </div>
+        )}
+      </div>
+
+      {/* かんたん補正（明るさ・コントラスト・ぼかし） */}
+      <div className="space-y-2.5 border-t border-slate-200 pt-3">
+        <div className="flex items-center justify-between">
+          <p className="text-xs font-extrabold text-slate-800">明るさ・演出</p>
+          {hasCustomRetouch && (
+            <button
+              type="button"
+              onClick={() =>
+                onChange(
+                  {
+                    photoFilter: 'none',
+                    filterIntensity: 100,
+                    brightness: 100,
+                    contrast: 100,
+                    saturation: 100,
+                    warmth: 0,
+                    bloom: 0,
+                    vignette: 0,
+                    grain: 0,
+                    blur: 0,
+                  },
+                  true
+                )
+              }
+              className="inline-flex items-center gap-1 rounded-md border border-slate-200 bg-slate-50 px-2 py-0.5 text-[10px] font-bold text-slate-600 hover:bg-slate-100"
+            >
+              <RotateCcw className="h-3 w-3" />
+              補正リセット
+            </button>
+          )}
+        </div>
+        <PropSlider
+          label="明るさ"
+          value={el.brightness}
+          min={50}
+          max={150}
+          unit="%"
+          onChange={(v) => onChange({ brightness: v }, false)}
+        />
+        <PropSlider
+          label="くっきり（コントラスト）"
+          value={el.contrast}
+          min={60}
+          max={150}
+          unit="%"
+          onChange={(v) => onChange({ contrast: v }, false)}
+        />
+        <PropSlider
+          label="ぼかし"
+          value={el.blur}
+          min={0}
+          max={12}
+          unit="px"
+          onChange={(v) => onChange({ blur: v }, false)}
+        />
+        <label className="flex items-center justify-between text-xs font-bold text-slate-700">
+          <span>立体的な影をつける</span>
+          <input
+            type="checkbox"
+            checked={el.shadowEnabled}
+            onChange={(e) => onChange({ shadowEnabled: e.target.checked }, true)}
+          />
+        </label>
+      </div>
+
+      {/* プロ仕上げ微調整（折りたたみで通常時はスッキリ） */}
+      <div className="border-t border-slate-200 pt-3">
+        <button
+          type="button"
+          onClick={() => setShowProRetouch(!showProRetouch)}
+          className="flex w-full items-center justify-between text-xs font-extrabold text-indigo-800"
+        >
+          <span>✨ 細かい色味・光のにじみ・粒子を調整</span>
+          {showProRetouch ? (
+            <ChevronDown className="h-4 w-4" />
+          ) : (
+            <ChevronRight className="h-4 w-4" />
+          )}
+        </button>
+        {showProRetouch && (
+          <div className="mt-3 space-y-2.5 rounded-xl bg-indigo-50/40 p-2.5">
+            <PropSlider
+              label="鮮やかさ（色の濃さ）"
+              value={el.saturation ?? 100}
+              min={0}
+              max={200}
+              unit="%"
+              onChange={(v) => onChange({ saturation: v }, false)}
+            />
+            <PropSlider
+              label="色温度（青み ↔ 暖かみ）"
+              value={el.warmth ?? 0}
+              min={-50}
+              max={50}
+              unit=""
+              onChange={(v) => onChange({ warmth: v }, false)}
+            />
+            <PropSlider
+              label="光のにじみ（ふんわり発光）"
+              value={el.bloom ?? 0}
+              min={0}
+              max={100}
+              unit="%"
+              onChange={(v) => onChange({ bloom: v }, false)}
+            />
+            <PropSlider
+              label="周辺を暗く（主役強調）"
+              value={el.vignette ?? 0}
+              min={0}
+              max={100}
+              unit="%"
+              onChange={(v) => onChange({ vignette: v }, false)}
+            />
+            <PropSlider
+              label="フィルム粒子（エモ質感）"
+              value={el.grain ?? 0}
+              min={0}
+              max={100}
+              unit="%"
+              onChange={(v) => onChange({ grain: v }, false)}
+            />
+          </div>
+        )}
+      </div>
+
+      {/* 枠内トリミング（折りたたみでスッキリ） */}
+      <div className="border-t border-slate-200 pt-3">
+        <button
+          type="button"
+          onClick={() => setShowCropControls(!showCropControls)}
+          className="flex w-full items-center justify-between text-xs font-extrabold text-slate-700"
+        >
+          <span>写真の拡大・位置調整</span>
+          {showCropControls ? (
+            <ChevronDown className="h-4 w-4" />
+          ) : (
+            <ChevronRight className="h-4 w-4" />
+          )}
+        </button>
+        {showCropControls && (
+          <div className="mt-3 space-y-2.5">
+            <PropSlider
+              label="拡大（ズーム）"
+              value={Math.round(el.cropZoom * 100)}
+              min={100}
+              max={250}
+              unit="%"
+              onChange={(v) => onChange({ cropZoom: v / 100 }, false)}
+            />
+            <PropSlider
+              label="左右のずらし"
+              value={Math.round(el.cropX * 100)}
+              min={-100}
+              max={100}
+              unit="%"
+              onChange={(v) => onChange({ cropX: v / 100 }, false)}
+            />
+            <PropSlider
+              label="上下のずらし"
+              value={Math.round(el.cropY * 100)}
+              min={-100}
+              max={100}
+              unit="%"
+              onChange={(v) => onChange({ cropY: v / 100 }, false)}
+            />
+          </div>
+        )}
       </div>
     </div>
-
-    {/* 枠内トリミング */}
-    <div className="space-y-2.5 border-t border-slate-200 pt-3">
-      <p className="text-xs font-extrabold text-slate-800">写真の拡大・位置調整</p>
-      <PropSlider
-        label="拡大（ズーム）"
-        value={Math.round(el.cropZoom * 100)}
-        min={100}
-        max={250}
-        unit="%"
-        onChange={(v) => onChange({ cropZoom: v / 100 }, false)}
-      />
-      <PropSlider
-        label="左右のずらし"
-        value={Math.round(el.cropX * 100)}
-        min={-100}
-        max={100}
-        unit="%"
-        onChange={(v) => onChange({ cropX: v / 100 }, false)}
-      />
-      <PropSlider
-        label="上下のずらし"
-        value={Math.round(el.cropY * 100)}
-        min={-100}
-        max={100}
-        unit="%"
-        onChange={(v) => onChange({ cropY: v / 100 }, false)}
-      />
-    </div>
-
-    {/* かんたん補正 */}
-    <div className="space-y-2.5 border-t border-slate-200 pt-3">
-      <p className="text-xs font-extrabold text-slate-800">明るさ・演出</p>
-      <PropSlider
-        label="明るさ"
-        value={el.brightness}
-        min={50}
-        max={150}
-        unit="%"
-        onChange={(v) => onChange({ brightness: v }, false)}
-      />
-      <PropSlider
-        label="くっきり（コントラスト）"
-        value={el.contrast}
-        min={60}
-        max={150}
-        unit="%"
-        onChange={(v) => onChange({ contrast: v }, false)}
-      />
-      <PropSlider
-        label="ぼかし"
-        value={el.blur}
-        min={0}
-        max={12}
-        unit="px"
-        onChange={(v) => onChange({ blur: v }, false)}
-      />
-      <label className="flex items-center justify-between text-xs font-bold text-slate-700">
-        <span>立体的な影をつける</span>
-        <input
-          type="checkbox"
-          checked={el.shadowEnabled}
-          onChange={(e) => onChange({ shadowEnabled: e.target.checked }, true)}
-        />
-      </label>
-    </div>
-  </div>
-);
+  );
+};
 
 /* ---------------- 募集要項／SS集会カードインスペクタ ---------------- */
 const InfoCardInspector: React.FC<{

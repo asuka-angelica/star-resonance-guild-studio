@@ -31,8 +31,13 @@ interface HomeViewProps {
   onOpenProject: (project: Project, assets: Record<string, string>) => void;
 }
 
+// モジュールキャッシュ（編集画面からホームに戻った際に0msでテンプレートサムネを表示）
+let cachedTemplateThumbs: Record<string, string> = {};
+let cachedThumbsWithFonts = false;
+
 export const HomeView: React.FC<HomeViewProps> = ({ onOpenProject }) => {
   const [savedProjects, setSavedProjects] = useState<ProjectSummary[]>([]);
+  const [savedReady, setSavedReady] = useState(false);
   const [myGuildPreset, setMyGuildPreset] = useState<GuildInfo | null>(null);
   const [filter, setFilter] = useState<
     'all' | 'poster' | 'recruit' | 'ss-event' | 'new-year' | 'free'
@@ -40,35 +45,64 @@ export const HomeView: React.FC<HomeViewProps> = ({ onOpenProject }) => {
   const [showGuide, setShowGuide] = useState(false);
   const [toast, setToast] = useState<string | null>(null);
   const [isDraggingProjectFile, setIsDraggingProjectFile] = useState(false);
-  const [templateThumbs, setTemplateThumbs] = useState<Record<string, string>>({});
+  const [templateThumbs, setTemplateThumbs] =
+    useState<Record<string, string>>(cachedTemplateThumbs);
   const fileInputRef = useRef<HTMLInputElement>(null);
 
-  // 全テンプレートの実際のCanvas縮小プレビューを即時生成（フォント完了後にさらに高精細再描画）
+  // テンプレートの実物Canvas縮小プレビューを保存済み作品読み込み完了後に段階生成＆キャッシュ
   useEffect(() => {
+    if (!savedReady) return;
     let cancelled = false;
-    const renderAll = () => {
-      const map: Record<string, string> = {};
-      for (const tpl of TEMPLATES) {
-        try {
-          map[tpl.id] = renderThumbnailDataUrl(tpl.buildProject(), {});
-        } catch {
-          // ignore
+    const timers: number[] = [];
+
+    const renderIncrementally = (forceAll: boolean) => {
+      const queue = forceAll
+        ? [...TEMPLATES]
+        : TEMPLATES.filter((tpl) => !cachedTemplateThumbs[tpl.id]);
+      if (queue.length === 0) return;
+
+      let idx = 0;
+      const step = () => {
+        if (cancelled) return;
+        const batchEnd = Math.min(queue.length, idx + 6);
+        const nextMap: Record<string, string> = { ...cachedTemplateThumbs };
+        for (; idx < batchEnd; idx++) {
+          const tpl = queue[idx];
+          try {
+            nextMap[tpl.id] = renderThumbnailDataUrl(tpl.buildProject(), {});
+          } catch {
+            // ignore
+          }
         }
-      }
-      if (!cancelled) setTemplateThumbs(map);
+        cachedTemplateThumbs = nextMap;
+        setTemplateThumbs(nextMap);
+        if (idx < queue.length) {
+          const t = window.setTimeout(step, 12);
+          timers.push(t);
+        }
+      };
+
+      const startTimer = window.setTimeout(step, 8);
+      timers.push(startTimer);
     };
-    renderAll();
-    if (document.fonts && document.fonts.ready) {
+
+    renderIncrementally(false);
+
+    if (!cachedThumbsWithFonts && document.fonts && document.fonts.ready) {
       document.fonts.ready
         .then(() => {
-          if (!cancelled) renderAll();
+          if (cancelled || cachedThumbsWithFonts) return;
+          cachedThumbsWithFonts = true;
+          renderIncrementally(true);
         })
         .catch(() => {});
     }
+
     return () => {
       cancelled = true;
+      timers.forEach((t) => window.clearTimeout(t));
     };
-  }, []);
+  }, [savedReady]);
 
   const refreshList = async () => {
     try {
@@ -77,6 +111,8 @@ export const HomeView: React.FC<HomeViewProps> = ({ onOpenProject }) => {
       setMyGuildPreset(preset);
     } catch (err) {
       console.error(err);
+    } finally {
+      setSavedReady(true);
     }
   };
 
@@ -435,11 +471,12 @@ export const HomeView: React.FC<HomeViewProps> = ({ onOpenProject }) => {
                       </button>
                       <button
                         onClick={() => handleDuplicateAndOpen(item.id)}
-                        title="元の作品を残したままコピーして使いまわす"
+                        aria-label="複製して使いまわす"
+                        title="元の作品を残したまま複製して使いまわす"
                         className="inline-flex items-center gap-1 rounded-lg border border-slate-300 bg-white px-2.5 py-2 text-xs font-bold text-slate-700 hover:bg-slate-50"
                       >
                         <Copy className="h-3.5 w-3.5" />
-                        コピーして使う
+                        複製して使う
                       </button>
                       <button
                         onClick={() => handleExportSavedProject(item.id)}
@@ -529,8 +566,8 @@ export const HomeView: React.FC<HomeViewProps> = ({ onOpenProject }) => {
                         className="max-h-full max-w-full rounded object-contain shadow-md"
                       />
                     ) : (
-                      <div className="rounded-lg bg-black/45 px-3 py-1.5 text-sm font-extrabold text-white">
-                        {tpl.name}
+                      <div className="rounded-lg bg-black/45 px-3 py-1.5 text-xs font-bold text-white">
+                        プレビュー準備中...
                       </div>
                     )}
                     <span className="absolute left-2.5 top-2.5 rounded-full bg-slate-950/80 px-2.5 py-0.5 text-[11px] font-bold text-white backdrop-blur-xs">
