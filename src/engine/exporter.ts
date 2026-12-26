@@ -1,4 +1,4 @@
-import { AssetMap, GuildInfo, Project, SsEventInfo } from '../types/editor';
+import { AssetMap, GuildInfo, NewYearInfo, Project, SsEventInfo } from '../types/editor';
 import { LoadedImageMap, renderProjectToCanvas } from './canvasRenderer';
 
 export async function loadImagesFromAssets(assets: AssetMap): Promise<LoadedImageMap> {
@@ -105,5 +105,24 @@ export function generateSsEventXPostText(info: SsEventInfo): string {
   lines.push('');
   const extraTags = info.hashtag ? `${info.hashtag} ` : '';
   lines.push(`${extraTags}#スタレゾ #スターレゾナンス #スタレゾSS部 #スタレゾ撮影会 #BPSR`.trim());
+  return lines.join('\n');
+}
+
+export function generateNewYearXPostText(info: NewYearInfo): string {
+  const lines: string[] = [
+    `🎍 ${info.greeting || 'あけましておめでとうございます'}！`,
+    '',
+  ];
+  if (info.message) {
+    lines.push(info.message);
+    lines.push('');
+  }
+  if (info.sender) {
+    lines.push(`— ${info.sender}`);
+    lines.push('');
+  }
+  const tags =
+    info.hashtag?.trim() || '#スタレゾ #スターレゾナンス #スタレゾSS部 #年賀状 #BPSR';
+  lines.push(tags);
   return lines.join('\n');
 }

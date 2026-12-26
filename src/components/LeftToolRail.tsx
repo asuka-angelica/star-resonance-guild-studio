@@ -23,7 +23,12 @@ import { createBaseText } from '../constants/templates';
 import { TEXT_STYLE_PRESETS } from '../constants/textPresets';
 import { BADGE_PRESETS } from '../constants/badges';
 import { GuildInfoForm } from './GuildInfoForm';
-import { EffectOverlayType, OverlayType, WatermarkStyle } from '../types/editor';
+import {
+  DEFAULT_NEW_YEAR_INFO,
+  EffectOverlayType,
+  OverlayType,
+  WatermarkStyle,
+} from '../types/editor';
 
 export type LeftTabId = 'photo' | 'text' | 'guild' | 'badge' | 'bg' | 'layers';
 
@@ -59,6 +64,7 @@ export const LeftToolRail: React.FC<LeftToolRailProps> = ({
     toggleLock,
     toggleVisible,
     updateBackground,
+    updateNewYearInfo,
     registerAsset,
   } = useEditorStore();
 
@@ -71,7 +77,11 @@ export const LeftToolRail: React.FC<LeftToolRailProps> = ({
   const tabs: { id: LeftTabId; label: string; icon: React.ReactNode }[] = [
     { id: 'photo', label: 'スクショ', icon: <ImagePlus className="h-5 w-5" /> },
     { id: 'text', label: '文字', icon: <Type className="h-5 w-5" /> },
-    { id: 'guild', label: '募集要項', icon: <ClipboardList className="h-5 w-5" /> },
+    {
+      id: 'guild',
+      label: project.purpose === 'new-year' ? '年賀状' : '募集要項',
+      icon: <ClipboardList className="h-5 w-5" />,
+    },
     { id: 'badge', label: 'バッジ', icon: <Award className="h-5 w-5" /> },
     { id: 'bg', label: '背景', icon: <Palette className="h-5 w-5" /> },
     { id: 'layers', label: '重なり順', icon: <Layers className="h-5 w-5" /> },
@@ -486,7 +496,105 @@ export const LeftToolRail: React.FC<LeftToolRailProps> = ({
           </div>
         )}
 
-        {activeTab === 'guild' && <GuildInfoForm />}
+        {activeTab === 'guild' &&
+          (project.purpose === 'new-year' ? (
+            <div className="space-y-4">
+              <div className="rounded-xl border border-red-200 bg-gradient-to-br from-red-50 to-amber-50 p-3">
+                <h3 className="text-sm font-extrabold text-red-900">🎍 年賀状あいさつ一括編集</h3>
+                <p className="mt-0.5 text-[11px] text-slate-600">
+                  ここを書き換えるだけで、画像内の賀詞・あいさつ文・落款スタンプがまとめて更新されます。
+                </p>
+              </div>
+
+              <div className="space-y-2.5">
+                <div>
+                  <span className="mb-1 block text-xs font-extrabold text-slate-700">
+                    賀詞（縦書きタイトル）
+                  </span>
+                  <div className="mb-1.5 flex flex-wrap gap-1">
+                    {['謹賀新年', '賀正', '迎春', 'あけおめ', '新春万福'].map((g) => (
+                      <button
+                        key={g}
+                        type="button"
+                        onClick={() => updateNewYearInfo({ greeting: g })}
+                        className={`rounded-md border px-2 py-1 text-[11px] font-bold transition ${
+                          (project.newYearInfo ?? DEFAULT_NEW_YEAR_INFO).greeting === g
+                            ? 'border-red-600 bg-red-600 text-white'
+                            : 'border-slate-200 bg-white text-slate-700 hover:bg-red-50'
+                        }`}
+                      >
+                        {g}
+                      </button>
+                    ))}
+                  </div>
+                  <input
+                    type="text"
+                    value={(project.newYearInfo ?? DEFAULT_NEW_YEAR_INFO).greeting}
+                    onChange={(e) => updateNewYearInfo({ greeting: e.target.value })}
+                    className="w-full rounded-lg border border-slate-300 bg-white px-2.5 py-1.5 text-sm font-bold text-slate-900 focus:border-red-500 focus:outline-none"
+                  />
+                </div>
+
+                <label className="block">
+                  <span className="mb-1 block text-xs font-extrabold text-slate-700">西暦</span>
+                  <input
+                    type="text"
+                    value={(project.newYearInfo ?? DEFAULT_NEW_YEAR_INFO).year}
+                    onChange={(e) => updateNewYearInfo({ year: e.target.value })}
+                    className="w-full rounded-lg border border-slate-300 bg-white px-2.5 py-1.5 text-sm font-bold text-slate-900 focus:border-red-500 focus:outline-none"
+                  />
+                </label>
+
+                <label className="block">
+                  <span className="mb-1 block text-xs font-extrabold text-slate-700">
+                    新年のあいさつ文
+                  </span>
+                  <textarea
+                    rows={3}
+                    value={(project.newYearInfo ?? DEFAULT_NEW_YEAR_INFO).message}
+                    onChange={(e) => updateNewYearInfo({ message: e.target.value })}
+                    className="w-full rounded-lg border border-slate-300 bg-white px-2.5 py-1.5 text-xs font-medium leading-relaxed text-slate-900 focus:border-red-500 focus:outline-none"
+                  />
+                </label>
+
+                <label className="block">
+                  <span className="mb-1 block text-xs font-extrabold text-slate-700">
+                    差出人（キャラ名・ギルド名）
+                  </span>
+                  <input
+                    type="text"
+                    value={(project.newYearInfo ?? DEFAULT_NEW_YEAR_INFO).sender}
+                    onChange={(e) => updateNewYearInfo({ sender: e.target.value })}
+                    className="w-full rounded-lg border border-slate-300 bg-white px-2.5 py-1.5 text-sm font-bold text-slate-900 focus:border-red-500 focus:outline-none"
+                  />
+                </label>
+
+                <div>
+                  <span className="mb-1 block text-xs font-extrabold text-slate-700">
+                    赤い落款スタンプの文字
+                  </span>
+                  <div className="flex flex-wrap gap-1.5">
+                    {['賀正', '迎春', '寿', '福', '初春'].map((st) => (
+                      <button
+                        key={st}
+                        type="button"
+                        onClick={() => updateNewYearInfo({ stamp: st })}
+                        className={`rounded-md border px-2.5 py-1 text-xs font-extrabold transition ${
+                          (project.newYearInfo ?? DEFAULT_NEW_YEAR_INFO).stamp === st
+                            ? 'border-red-700 bg-red-700 text-white'
+                            : 'border-red-200 bg-red-50 text-red-800 hover:bg-red-100'
+                        }`}
+                      >
+                        {st}
+                      </button>
+                    ))}
+                  </div>
+                </div>
+              </div>
+            </div>
+          ) : (
+            <GuildInfoForm />
+          ))}
 
         {activeTab === 'badge' && (
           <div className="space-y-4">
@@ -500,7 +608,9 @@ export const LeftToolRail: React.FC<LeftToolRailProps> = ({
             <div className="space-y-2">
               <p className="text-xs font-extrabold text-slate-700">ギルド募集向けバッジ</p>
               <div className="flex flex-wrap gap-2">
-                {BADGE_PRESETS.filter((bp) => bp.category !== 'ss-event').map((bp) => (
+                {BADGE_PRESETS.filter(
+                  (bp) => bp.category !== 'ss-event' && bp.category !== 'new-year'
+                ).map((bp) => (
                   <button
                     key={bp.text}
                     onClick={() =>
@@ -566,6 +676,45 @@ export const LeftToolRail: React.FC<LeftToolRailProps> = ({
                     }
                     style={{ backgroundColor: bp.bgColor, color: bp.textColor }}
                     className="rounded-full px-3 py-1.5 text-xs font-extrabold shadow-xs transition hover:scale-105"
+                  >
+                    ＋ {bp.text}
+                  </button>
+                ))}
+              </div>
+            </div>
+
+            <div className="space-y-2 border-t border-slate-200 pt-3">
+              <p className="text-xs font-extrabold text-red-800">🎍 年賀状・落款スタンプ</p>
+              <div className="flex flex-wrap gap-2">
+                {BADGE_PRESETS.filter((bp) => bp.category === 'new-year').map((bp) => (
+                  <button
+                    key={bp.text}
+                    onClick={() => {
+                      const isSeal = bp.text.length <= 2;
+                      addElement({
+                        id: `bdg_${Math.random().toString(36).slice(2, 9)}`,
+                        type: 'badge',
+                        label: bp.text,
+                        x: Math.round(project.width / 2 - (isSeal ? 50 : 150)),
+                        y: Math.round(project.height / 2 - (isSeal ? 50 : 34)),
+                        width: isSeal ? 100 : 300,
+                        height: isSeal ? 100 : 68,
+                        rotation: isSeal ? -3 : 0,
+                        opacity: 0.95,
+                        visible: true,
+                        locked: false,
+                        text: bp.text,
+                        shape: bp.shape,
+                        bgColor: bp.bgColor,
+                        textColor: bp.textColor,
+                        borderColor: bp.borderColor,
+                        borderWidth: 3,
+                        fontFamily: 'Yuji Syuku',
+                        fontSize: isSeal ? 34 : 30,
+                      });
+                    }}
+                    style={{ backgroundColor: bp.bgColor, color: bp.textColor }}
+                    className="rounded-lg border border-amber-200/70 px-3 py-1.5 text-xs font-extrabold shadow-xs transition hover:scale-105"
                   >
                     ＋ {bp.text}
                   </button>

@@ -34,7 +34,9 @@ interface HomeViewProps {
 export const HomeView: React.FC<HomeViewProps> = ({ onOpenProject }) => {
   const [savedProjects, setSavedProjects] = useState<ProjectSummary[]>([]);
   const [myGuildPreset, setMyGuildPreset] = useState<GuildInfo | null>(null);
-  const [filter, setFilter] = useState<'all' | 'poster' | 'recruit' | 'ss-event' | 'free'>('all');
+  const [filter, setFilter] = useState<
+    'all' | 'poster' | 'recruit' | 'ss-event' | 'new-year' | 'free'
+  >('all');
   const [showGuide, setShowGuide] = useState(false);
   const [toast, setToast] = useState<string | null>(null);
   const [isDraggingProjectFile, setIsDraggingProjectFile] = useState(false);
@@ -327,6 +329,38 @@ export const HomeView: React.FC<HomeViewProps> = ({ onOpenProject }) => {
               </span>
             </button>
           </div>
+
+          {/* 小さく設置：季節の年賀状ポストモード */}
+          <div className="flex flex-wrap items-center justify-between gap-2.5 rounded-xl border border-red-200/80 bg-gradient-to-r from-red-50/90 via-amber-50/80 to-red-50/70 px-4 py-2.5 shadow-2xs">
+            <div className="flex flex-wrap items-center gap-2">
+              <span className="rounded-full bg-red-700 px-2.5 py-0.5 text-[11px] font-extrabold text-amber-100">
+                🎍 年賀状ポストモード
+              </span>
+              <span className="text-xs font-bold text-slate-700">
+                スクショ1枚でX向けの年賀状風カード（4:5）をサクッと作成
+              </span>
+            </div>
+            <div className="flex flex-wrap items-center gap-1.5">
+              <button
+                onClick={() => {
+                  const tpl = TEMPLATES.find((t) => t.id === 'newyear-card-washi');
+                  if (tpl) handleStartTemplate(tpl);
+                }}
+                className="rounded-lg border border-red-300 bg-white px-3 py-1.5 text-xs font-extrabold text-red-800 shadow-2xs transition hover:bg-red-700 hover:text-white"
+              >
+                紅白はがき風で作る →
+              </button>
+              <button
+                onClick={() => {
+                  const tpl = TEMPLATES.find((t) => t.id === 'newyear-card-fullbleed');
+                  if (tpl) handleStartTemplate(tpl);
+                }}
+                className="rounded-lg border border-amber-400 bg-amber-50 px-3 py-1.5 text-xs font-extrabold text-amber-900 shadow-2xs transition hover:bg-amber-600 hover:text-white"
+              >
+                全面SS金箔で作る →
+              </button>
+            </div>
+          </div>
         </section>
 
         {/* 前回のつづき・使いまわし（自動保存済みの作品） */}
@@ -444,6 +478,7 @@ export const HomeView: React.FC<HomeViewProps> = ({ onOpenProject }) => {
                   { id: 'poster', label: '宣伝ポスター' },
                   { id: 'recruit', label: 'メンバー募集' },
                   { id: 'ss-event', label: 'SS集会・撮影会' },
+                  { id: 'new-year', label: '🎍 年賀状' },
                   { id: 'free', label: '白紙' },
                 ] as const
               ).map((tab) => (

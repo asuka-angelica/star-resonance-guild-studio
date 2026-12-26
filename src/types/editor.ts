@@ -94,7 +94,31 @@ export const DEFAULT_SS_EVENT_INFO: SsEventInfo = {
   message: '見学だけの方も大歓迎！お気に入りのコーデで素敵な思い出の1枚を撮りましょう♪',
 };
 
-export type ProjectPurpose = 'guild' | 'ss-event';
+export interface NewYearInfo {
+  year: string;
+  greeting: string;
+  message: string;
+  sender: string;
+  stamp: string;
+  hashtag: string;
+}
+
+export function getUpcomingNewYear(): string {
+  const now = new Date();
+  const y = now.getMonth() >= 9 ? now.getFullYear() + 1 : now.getFullYear();
+  return String(y);
+}
+
+export const DEFAULT_NEW_YEAR_INFO: NewYearInfo = {
+  year: getUpcomingNewYear(),
+  greeting: '謹賀新年',
+  message: '旧年中は大変お世話になりました\n本年もレグナスでよろしくお願いいたします',
+  sender: 'レグナス星詠み団 / プレイヤー名',
+  stamp: '賀正',
+  hashtag: '#スタレゾ #スターレゾナンス #スタレゾSS部 #年賀状',
+};
+
+export type ProjectPurpose = 'guild' | 'ss-event' | 'new-year';
 
 export type EffectOverlayType =
   | 'none'
@@ -334,6 +358,7 @@ export interface Project {
   background: BackgroundConfig;
   guildInfo: GuildInfo;
   ssEventInfo?: SsEventInfo;
+  newYearInfo?: NewYearInfo;
   elements: CanvasElement[];
   createdAt: number;
   updatedAt: number;

@@ -2,12 +2,13 @@ import React, { useEffect, useState } from 'react';
 import { Check, Copy, Download, FileDown, Loader2, X } from 'lucide-react';
 import { useEditorStore } from '../store/useEditorStore';
 import {
+  generateNewYearXPostText,
   generateSsEventXPostText,
   generateXPostText,
   renderExportDataUrl,
   triggerDownloadDataUrl,
 } from '../engine/exporter';
-import { DEFAULT_SS_EVENT_INFO } from '../types/editor';
+import { DEFAULT_NEW_YEAR_INFO, DEFAULT_SS_EVENT_INFO } from '../types/editor';
 import { exportProjectFile } from '../storage/projectFile';
 
 interface ExportModalProps {
@@ -19,8 +20,12 @@ export const ExportModal: React.FC<ExportModalProps> = ({ onClose }) => {
   const [format, setFormat] = useState<'png' | 'jpeg'>('png');
   const [previewUrl, setPreviewUrl] = useState<string>('');
   const [rendering, setRendering] = useState(true);
-  const [postMode, setPostMode] = useState<'guild' | 'ss-event'>(
-    project?.purpose === 'ss-event' ? 'ss-event' : 'guild'
+  const [postMode, setPostMode] = useState<'guild' | 'ss-event' | 'new-year'>(
+    project?.purpose === 'new-year'
+      ? 'new-year'
+      : project?.purpose === 'ss-event'
+        ? 'ss-event'
+        : 'guild'
   );
   const [postText, setPostText] = useState('');
   const [copied, setCopied] = useState(false);
@@ -35,7 +40,9 @@ export const ExportModal: React.FC<ExportModalProps> = ({ onClose }) => {
 
   useEffect(() => {
     if (!project) return;
-    if (postMode === 'ss-event') {
+    if (postMode === 'new-year') {
+      setPostText(generateNewYearXPostText(project.newYearInfo ?? DEFAULT_NEW_YEAR_INFO));
+    } else if (postMode === 'ss-event') {
       setPostText(generateSsEventXPostText(project.ssEventInfo ?? DEFAULT_SS_EVENT_INFO));
     } else {
       setPostText(generateXPostText(project.guildInfo));
@@ -211,6 +218,15 @@ export const ExportModal: React.FC<ExportModalProps> = ({ onClose }) => {
                     }`}
                   >
                     SS集会告知用
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setPostMode('new-year')}
+                    className={`rounded-md px-2.5 py-1 ${
+                      postMode === 'new-year' ? 'bg-white text-red-700 shadow-xs' : 'text-slate-600'
+                    }`}
+                  >
+                    🎍 年賀状用
                   </button>
                 </div>
                 <button

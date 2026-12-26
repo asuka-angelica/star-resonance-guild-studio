@@ -5,8 +5,10 @@ import {
   AssetMap,
   BackgroundConfig,
   CanvasElement,
+  DEFAULT_NEW_YEAR_INFO,
   DEFAULT_SS_EVENT_INFO,
   GuildInfo,
+  NewYearInfo,
   Project,
   SsEventInfo,
 } from '../types/editor';
@@ -46,6 +48,7 @@ interface EditorState {
   updateBackground: (patch: Partial<BackgroundConfig>, recordHistory?: boolean) => void;
   updateGuildInfo: (patch: Partial<GuildInfo>, syncTextElements?: boolean) => void;
   updateSsEventInfo: (patch: Partial<SsEventInfo>, syncTextElements?: boolean) => void;
+  updateNewYearInfo: (patch: Partial<NewYearInfo>, syncTextElements?: boolean) => void;
   registerAsset: (dataUrl: string) => Promise<string>;
 
   undo: () => void;
@@ -63,8 +66,14 @@ function scheduleAutoSave(get: () => EditorState, set: (partial: Partial<EditorS
   }, 650);
 }
 
-function renderTemplateText(template: string, info: GuildInfo, ssInfo?: SsEventInfo): string {
+function renderTemplateText(
+  template: string,
+  info: GuildInfo,
+  ssInfo?: SsEventInfo,
+  nyInfo?: NewYearInfo
+): string {
   const ss = ssInfo ?? DEFAULT_SS_EVENT_INFO;
+  const ny = nyInfo ?? DEFAULT_NEW_YEAR_INFO;
   return template
     .replaceAll('{{guildName}}', info.guildName)
     .replaceAll('{{guildId}}', info.guildId)
@@ -81,7 +90,12 @@ function renderTemplateText(template: string, info: GuildInfo, ssInfo?: SsEventI
     .replaceAll('{{channel}}', ss.channel)
     .replaceAll('{{dressCode}}', ss.dressCode)
     .replaceAll('{{host}}', ss.host)
-    .replaceAll('{{hashtag}}', ss.hashtag);
+    .replaceAll('{{hashtag}}', ss.hashtag)
+    .replaceAll('{{nyYear}}', ny.year)
+    .replaceAll('{{nyGreeting}}', ny.greeting)
+    .replaceAll('{{nyMessage}}', ny.message)
+    .replaceAll('{{nySender}}', ny.sender)
+    .replaceAll('{{nyStamp}}', ny.stamp);
 }
 
 function cloneProject(p: Project): Project {
@@ -348,10 +362,26 @@ export const useEditorStore = create<EditorState>((set, get) => ({
     const nextElements = syncTextElements
       ? project.elements.map((el) => {
           if (el.type === 'text' && el.textTemplate) {
-            return { ...el, text: renderTemplateText(el.textTemplate, nextInfo, project.ssEventInfo) };
+            return {
+              ...el,
+              text: renderTemplateText(
+                el.textTemplate,
+                nextInfo,
+                project.ssEventInfo,
+                project.newYearInfo
+              ),
+            };
           }
           if (el.type === 'badge' && el.textTemplate) {
-            return { ...el, text: renderTemplateText(el.textTemplate, nextInfo, project.ssEventInfo) };
+            return {
+              ...el,
+              text: renderTemplateText(
+                el.textTemplate,
+                nextInfo,
+                project.ssEventInfo,
+                project.newYearInfo
+              ),
+            };
           }
           return el;
         })
@@ -392,10 +422,26 @@ export const useEditorStore = create<EditorState>((set, get) => ({
     const nextElements = syncTextElements
       ? project.elements.map((el) => {
           if (el.type === 'text' && el.textTemplate) {
-            return { ...el, text: renderTemplateText(el.textTemplate, project.guildInfo, nextSs) };
+            return {
+              ...el,
+              text: renderTemplateText(
+                el.textTemplate,
+                project.guildInfo,
+                nextSs,
+                project.newYearInfo
+              ),
+            };
           }
           if (el.type === 'badge' && el.textTemplate) {
-            return { ...el, text: renderTemplateText(el.textTemplate, project.guildInfo, nextSs) };
+            return {
+              ...el,
+              text: renderTemplateText(
+                el.textTemplate,
+                project.guildInfo,
+                nextSs,
+                project.newYearInfo
+              ),
+            };
           }
           return el;
         })
@@ -416,6 +462,54 @@ export const useEditorStore = create<EditorState>((set, get) => ({
         ...project,
         name: nextProjectName,
         ssEventInfo: nextSs,
+        elements: nextElements,
+        updatedAt: Date.now(),
+      },
+      historyPast: [...historyPast.slice(-(MAX_HISTORY - 1)), prev],
+      historyFuture: [],
+    });
+    scheduleAutoSave(get, set);
+  },
+
+  updateNewYearInfo: (patch, syncTextElements = true) => {
+    const { project, historyPast } = get();
+    if (!project) return;
+    const prev = cloneProject(project);
+    const oldNy = project.newYearInfo ?? DEFAULT_NEW_YEAR_INFO;
+    const nextNy: NewYearInfo = { ...oldNy, ...patch };
+
+    const nextElements = syncTextElements
+      ? project.elements.map((el) => {
+          if (el.type === 'text' && el.textTemplate) {
+            return {
+              ...el,
+              text: renderTemplateText(
+                el.textTemplate,
+                project.guildInfo,
+                project.ssEventInfo,
+                nextNy
+              ),
+            };
+          }
+          if (el.type === 'badge' && el.textTemplate) {
+            return {
+              ...el,
+              text: renderTemplateText(
+                el.textTemplate,
+                project.guildInfo,
+                project.ssEventInfo,
+                nextNy
+              ),
+            };
+          }
+          return el;
+        })
+      : project.elements;
+
+    set({
+      project: {
+        ...project,
+        newYearInfo: nextNy,
         elements: nextElements,
         updatedAt: Date.now(),
       },

@@ -33,7 +33,7 @@ export interface BadgePreset {
   bgColor: string;
   textColor: string;
   borderColor: string;
-  category: 'welcome' | 'style' | 'vc' | 'content' | 'ss-event';
+  category: 'welcome' | 'style' | 'vc' | 'content' | 'ss-event' | 'new-year';
 }
 
 export const BADGE_PRESETS: BadgePreset[] = [
@@ -205,5 +205,38 @@ export const BADGE_PRESETS: BadgePreset[] = [
     textColor: '#ffffff',
     borderColor: '#f87171',
     category: 'ss-event',
+  },
+  // 年賀状・お正月スタンプ（落款印風）
+  {
+    text: '賀正',
+    shape: 'tag',
+    bgColor: '#b91c1c',
+    textColor: '#fef2f2',
+    borderColor: '#fca5a5',
+    category: 'new-year',
+  },
+  {
+    text: '迎春',
+    shape: 'tag',
+    bgColor: '#991b1b',
+    textColor: '#fef2f2',
+    borderColor: '#fde68a',
+    category: 'new-year',
+  },
+  {
+    text: '寿',
+    shape: 'tag',
+    bgColor: '#dc2626',
+    textColor: '#fffbeb',
+    borderColor: '#fcd34d',
+    category: 'new-year',
+  },
+  {
+    text: '🎍 謹賀新年',
+    shape: 'ribbon',
+    bgColor: '#991b1b',
+    textColor: '#fef3c7',
+    borderColor: '#f59e0b',
+    category: 'new-year',
   },
 ];
