@@ -259,6 +259,10 @@ function drawImageElement(
 
 function getPhotoFilterCss(preset: ImageElement['photoFilter']): string {
   switch (preset) {
+    case 'dreamy-glow':
+      return 'brightness(104%) contrast(103%) saturate(108%)';
+    case 'anime-poster':
+      return 'brightness(105%) contrast(112%) saturate(122%)';
     case 'cinematic':
       return 'contrast(112%) saturate(90%) sepia(14%)';
     case 'pastel':
@@ -297,6 +301,31 @@ function drawImageOrPlaceholder(
     if (filters.length > 0) ctx.filter = filters.join(' ');
     drawCoverImage(ctx, img, x, y, w, h, el.cropZoom, el.cropX, el.cropY);
     ctx.restore();
+
+    // ドリーミー発光・アニメポスター仕上げ：ソフトグロー（スクリーン合成ぼかし）＋繊細ビネット
+    if (el.photoFilter === 'dreamy-glow' || el.photoFilter === 'anime-poster') {
+      ctx.save();
+      ctx.globalCompositeOperation = 'screen';
+      ctx.globalAlpha = el.photoFilter === 'dreamy-glow' ? 0.28 : 0.18;
+      ctx.filter = 'blur(14px) brightness(115%)';
+      drawCoverImage(ctx, img, x, y, w, h, el.cropZoom, el.cropX, el.cropY);
+      ctx.restore();
+
+      ctx.save();
+      const vig = ctx.createRadialGradient(
+        x + w / 2,
+        y + h * 0.42,
+        Math.min(w, h) * 0.28,
+        x + w / 2,
+        y + h / 2,
+        Math.hypot(w, h) * 0.62
+      );
+      vig.addColorStop(0, 'rgba(0,0,0,0)');
+      vig.addColorStop(1, 'rgba(15,23,42,0.28)');
+      ctx.fillStyle = vig;
+      ctx.fillRect(x, y, w, h);
+      ctx.restore();
+    }
     return;
   }
 
@@ -1126,6 +1155,52 @@ function drawShapeElement(ctx: CanvasRenderingContext2D, el: ShapeElement) {
     ctx.quadraticCurveTo(midX, midY, midX, midY - starR);
     ctx.closePath();
     ctx.fill();
+  } else if (el.shapeKind === 'asterisk-divider') {
+    // 見本ポスター風の上品な細線＋中央6本線アスタリスク/雪結晶オーナメント（──── ✳ ────）
+    const midY = height / 2;
+    const midX = width / 2;
+    const r = Math.max(8, Math.min(16, height * 0.42));
+    const gap = r + 14;
+
+    ctx.strokeStyle = el.strokeColor || '#ffffff';
+    ctx.lineWidth = Math.max(1.5, el.strokeWidth || 1.8);
+    ctx.lineCap = 'round';
+    ctx.beginPath();
+    ctx.moveTo(0, midY);
+    ctx.lineTo(Math.max(0, midX - gap), midY);
+    ctx.moveTo(Math.min(width, midX + gap), midY);
+    ctx.lineTo(width, midY);
+    ctx.stroke();
+
+    // 中央の繊細な6本線アスタリスク（雪の結晶風）
+    ctx.strokeStyle = el.fillColor || '#ffffff';
+    ctx.lineWidth = Math.max(1.6, (el.strokeWidth || 1.8) * 0.95);
+    for (let i = 0; i < 3; i++) {
+      const angle = (i * Math.PI) / 3 + Math.PI / 6;
+      ctx.beginPath();
+      ctx.moveTo(midX - Math.cos(angle) * r, midY - Math.sin(angle) * r);
+      ctx.lineTo(midX + Math.cos(angle) * r, midY + Math.sin(angle) * r);
+      ctx.stroke();
+    }
+  } else if (el.shapeKind === 'gradient-fade') {
+    // 境界線ゼロの5ストップなめらか霧フェード（キャラの足元や端を自然に溶かす）
+    const dir = el.fadeDirection || 'bottom';
+    const maxAlpha = Math.max(0, Math.min(1, el.fillOpacity));
+    const grad =
+      dir === 'bottom'
+        ? ctx.createLinearGradient(0, 0, 0, height)
+        : dir === 'top'
+          ? ctx.createLinearGradient(0, height, 0, 0)
+          : dir === 'right'
+            ? ctx.createLinearGradient(0, 0, width, 0)
+            : ctx.createLinearGradient(width, 0, 0, 0);
+    grad.addColorStop(0, hexToRgba(el.fillColor, 0));
+    grad.addColorStop(0.22, hexToRgba(el.fillColor, maxAlpha * 0.14));
+    grad.addColorStop(0.48, hexToRgba(el.fillColor, maxAlpha * 0.45));
+    grad.addColorStop(0.76, hexToRgba(el.fillColor, maxAlpha * 0.8));
+    grad.addColorStop(1, hexToRgba(el.fillColor, maxAlpha));
+    ctx.fillStyle = grad;
+    ctx.fillRect(0, 0, width, height);
   } else if (el.shapeKind === 'corner-frame') {
     const len = Math.min(54, width * 0.08, height * 0.12);
     ctx.strokeStyle = el.strokeColor;
@@ -1153,30 +1228,71 @@ function drawShapeElement(ctx: CanvasRenderingContext2D, el: ShapeElement) {
     ctx.lineTo(width, height - len);
     ctx.stroke();
   } else if (el.shapeKind === 'privacy-blur') {
-    // スタレゾSS用：UID・キャラ名隠しモザイク／すりガラスバー
-    drawRoundedRectPath(ctx, 0, 0, width, height, el.borderRadius || 10);
-    ctx.save();
-    ctx.clip();
-    const cell = Math.max(10, Math.min(20, Math.round(Math.min(width, height) * 0.32)));
-    const cols = Math.ceil(width / cell);
-    const rows = Math.ceil(height / cell);
-    for (let r = 0; r < rows; r++) {
-      for (let c = 0; c < cols; c++) {
-        const shade = ((r * 7 + c * 13) % 5) * 0.08 + 0.52;
-        ctx.fillStyle = hexToRgba(el.fillColor || '#cbd5e1', Math.min(0.95, shade * (el.fillOpacity || 0.92)));
-        ctx.fillRect(c * cell, r * cell, cell + 0.5, cell + 0.5);
+    // 本物の下絵ピクセル・リアルタイムモザイク（下のスクショや文字の色をそのまま粗くモザイク化！）
+    let appliedRealMosaic = false;
+    try {
+      const srcCanvas = ctx.canvas;
+      const sx = Math.max(0, Math.floor(el.x));
+      const sy = Math.max(0, Math.floor(el.y));
+      const sw = Math.min(srcCanvas.width - sx, Math.ceil(width));
+      const sh = Math.min(srcCanvas.height - sy, Math.ceil(height));
+      if (sw > 4 && sh > 4) {
+        const block = Math.max(12, Math.min(26, Math.round(Math.min(width, height) * 0.28)));
+        const tinyW = Math.max(2, Math.ceil(sw / block));
+        const tinyH = Math.max(2, Math.ceil(sh / block));
+        const off = document.createElement('canvas');
+        off.width = tinyW;
+        off.height = tinyH;
+        const octx = off.getContext('2d');
+        if (octx) {
+          octx.imageSmoothingEnabled = true;
+          octx.drawImage(srcCanvas, sx, sy, sw, sh, 0, 0, tinyW, tinyH);
+          drawRoundedRectPath(ctx, 0, 0, width, height, el.borderRadius || 6);
+          ctx.save();
+          ctx.clip();
+          ctx.imageSmoothingEnabled = false;
+          ctx.drawImage(off, 0, 0, tinyW, tinyH, 0, 0, width, height);
+          ctx.restore();
+          appliedRealMosaic = true;
+        }
       }
+    } catch {
+      appliedRealMosaic = false;
     }
-    ctx.restore();
+
+    if (!appliedRealMosaic) {
+      drawRoundedRectPath(ctx, 0, 0, width, height, el.borderRadius || 6);
+      ctx.fillStyle = hexToRgba(el.fillColor || '#cbd5e1', el.fillOpacity || 0.9);
+      ctx.fill();
+    }
+
     if (el.strokeWidth > 0) {
-      drawRoundedRectPath(ctx, 0, 0, width, height, el.borderRadius || 10);
+      drawRoundedRectPath(ctx, 0, 0, width, height, el.borderRadius || 6);
       ctx.lineWidth = el.strokeWidth;
-      ctx.strokeStyle = hexToRgba(el.strokeColor || '#ffffff', 0.75);
+      ctx.strokeStyle = hexToRgba(el.strokeColor || '#ffffff', 0.55);
       ctx.stroke();
     }
   }
 
   ctx.restore();
+}
+
+function drawSoftBokehOrb(
+  ctx: CanvasRenderingContext2D,
+  x: number,
+  y: number,
+  r: number,
+  rgb: string,
+  alpha: number
+) {
+  const grad = ctx.createRadialGradient(x, y, 0, x, y, r);
+  grad.addColorStop(0, `rgba(${rgb}, ${alpha.toFixed(2)})`);
+  grad.addColorStop(0.45, `rgba(${rgb}, ${(alpha * 0.55).toFixed(2)})`);
+  grad.addColorStop(1, `rgba(${rgb}, 0)`);
+  ctx.fillStyle = grad;
+  ctx.beginPath();
+  ctx.arc(x, y, r, 0, Math.PI * 2);
+  ctx.fill();
 }
 
 function drawEffectOverlay(
@@ -1195,53 +1311,96 @@ function drawEffectOverlay(
   };
 
   if (effect === 'snow') {
-    const count = 85;
-    for (let i = 0; i < count; i++) {
+    // 遠近感のあるリアル雪：手前の大玉ボケ＋中景ふんわり雪＋遠景細雪＋やわらか光漏れ
+    drawSoftBokehOrb(ctx, width * 0.15, height * 0.12, Math.min(width, height) * 0.36, '224, 242, 254', 0.16);
+    drawSoftBokehOrb(ctx, width * 0.88, height * 0.82, Math.min(width, height) * 0.32, '196, 181, 253', 0.14);
+
+    // 手前の大きくボケた雪玉
+    for (let i = 0; i < 18; i++) {
+      const px = pseudoRand(i * 5 + 101) * width;
+      const py = pseudoRand(i * 5 + 102) * height;
+      const r = 10 + pseudoRand(i * 5 + 103) * 26;
+      const alpha = 0.14 + pseudoRand(i * 5 + 104) * 0.24;
+      drawSoftBokehOrb(ctx, px, py, r, '255, 255, 255', alpha);
+    }
+
+    // 中景・遠景の雪粒
+    for (let i = 0; i < 95; i++) {
       const px = pseudoRand(i * 3 + 1) * width;
       const py = pseudoRand(i * 3 + 2) * height;
-      const r = 1.6 + pseudoRand(i * 3 + 3) * 5.2;
+      const r = 1.4 + pseudoRand(i * 3 + 3) * 4.4;
       const alpha = 0.25 + pseudoRand(i * 5 + 7) * 0.65;
-      ctx.fillStyle = `rgba(255, 255, 255, ${alpha.toFixed(2)})`;
-      ctx.beginPath();
-      ctx.arc(px, py, r, 0, Math.PI * 2);
-      ctx.fill();
-    }
-    // さりげないクロス光点
-    ctx.strokeStyle = 'rgba(255, 255, 255, 0.72)';
-    ctx.lineWidth = 1.8;
-    for (let i = 0; i < 10; i++) {
-      const px = pseudoRand(i * 11 + 19) * width;
-      const py = pseudoRand(i * 11 + 23) * height;
-      const arm = 6 + pseudoRand(i * 11 + 29) * 10;
-      ctx.beginPath();
-      ctx.moveTo(px - arm, py);
-      ctx.lineTo(px + arm, py);
-      ctx.moveTo(px, py - arm);
-      ctx.lineTo(px, py + arm);
-      ctx.stroke();
+      drawSoftBokehOrb(ctx, px, py, r * 1.45, '255, 255, 255', alpha);
     }
   } else if (effect === 'sparkles') {
-    const count = 48;
-    for (let i = 0; i < count; i++) {
+    // 玉ボケ＆星空オーブ
+    for (let i = 0; i < 20; i++) {
+      const px = pseudoRand(i * 6 + 31) * width;
+      const py = pseudoRand(i * 6 + 32) * height;
+      const r = 14 + pseudoRand(i * 6 + 33) * 34;
+      const rgb = i % 3 === 0 ? '254, 240, 138' : i % 3 === 1 ? '125, 211, 252' : '216, 180, 254';
+      drawSoftBokehOrb(ctx, px, py, r, rgb, 0.14 + pseudoRand(i * 6 + 34) * 0.18);
+    }
+    for (let i = 0; i < 42; i++) {
       const px = pseudoRand(i * 7 + 1) * width;
       const py = pseudoRand(i * 7 + 2) * height;
-      const r = 3 + pseudoRand(i * 7 + 3) * 11;
+      const r = 3 + pseudoRand(i * 7 + 3) * 10;
       const alpha = 0.35 + pseudoRand(i * 7 + 4) * 0.6;
       const isGold = i % 3 === 0;
       ctx.fillStyle = isGold
         ? `rgba(254, 240, 138, ${alpha.toFixed(2)})`
-        : `rgba(186, 230, 253, ${alpha.toFixed(2)})`;
+        : `rgba(224, 242, 254, ${alpha.toFixed(2)})`;
       drawFourPointStar(ctx, px, py, r);
     }
+  } else if (effect === 'gold-dust') {
+    // 新春・お祝い・和モダン向け：金粉＆シャンパンゴールド玉ボケ
+    drawSoftBokehOrb(ctx, width * 0.85, height * 0.14, Math.min(width, height) * 0.4, '253, 224, 71', 0.14);
+    drawSoftBokehOrb(ctx, width * 0.12, height * 0.88, Math.min(width, height) * 0.36, '245, 158, 11', 0.12);
+
+    for (let i = 0; i < 22; i++) {
+      const px = pseudoRand(i * 5 + 201) * width;
+      const py = pseudoRand(i * 5 + 202) * height;
+      const r = 10 + pseudoRand(i * 5 + 203) * 28;
+      drawSoftBokehOrb(ctx, px, py, r, '254, 240, 138', 0.14 + pseudoRand(i * 5 + 204) * 0.22);
+    }
+    for (let i = 0; i < 85; i++) {
+      const px = pseudoRand(i * 4 + 17) * width;
+      const py = pseudoRand(i * 4 + 18) * height;
+      const size = 1.6 + pseudoRand(i * 4 + 19) * 4.2;
+      const alpha = 0.35 + pseudoRand(i * 4 + 20) * 0.6;
+      ctx.fillStyle =
+        i % 2 === 0
+          ? `rgba(254, 240, 138, ${alpha.toFixed(2)})`
+          : `rgba(251, 191, 36, ${alpha.toFixed(2)})`;
+      ctx.save();
+      ctx.translate(px, py);
+      ctx.rotate(pseudoRand(i * 4 + 21) * Math.PI);
+      ctx.fillRect(-size / 2, -size / 2, size, size * 0.7);
+      ctx.restore();
+    }
+  } else if (effect === 'bokeh-glow') {
+    // 通年・エモい幻想オーロラ光漏れ＋ふんわり玉ボケ
+    drawSoftBokehOrb(ctx, width * 0.14, height * 0.18, Math.min(width, height) * 0.45, '196, 181, 253', 0.2);
+    drawSoftBokehOrb(ctx, width * 0.86, height * 0.28, Math.min(width, height) * 0.42, '125, 211, 252', 0.18);
+    drawSoftBokehOrb(ctx, width * 0.5, height * 0.88, Math.min(width, height) * 0.48, '244, 114, 182', 0.14);
+
+    for (let i = 0; i < 30; i++) {
+      const px = pseudoRand(i * 5 + 301) * width;
+      const py = pseudoRand(i * 5 + 302) * height;
+      const r = 12 + pseudoRand(i * 5 + 303) * 38;
+      const rgb = i % 2 === 0 ? '255, 255, 255' : '224, 242, 254';
+      drawSoftBokehOrb(ctx, px, py, r, rgb, 0.12 + pseudoRand(i * 5 + 304) * 0.22);
+    }
   } else if (effect === 'petals') {
-    const count = 42;
-    for (let i = 0; i < count; i++) {
+    // 舞う桜＆春のやわらか光漏れ
+    drawSoftBokehOrb(ctx, width * 0.82, height * 0.15, Math.min(width, height) * 0.42, '251, 207, 232', 0.22);
+    for (let i = 0; i < 48; i++) {
       const px = pseudoRand(i * 9 + 1) * width;
       const py = pseudoRand(i * 9 + 2) * height;
-      const rx = 5 + pseudoRand(i * 9 + 3) * 8;
+      const rx = 5 + pseudoRand(i * 9 + 3) * 10;
       const ry = rx * 0.55;
       const rot = pseudoRand(i * 9 + 4) * Math.PI * 2;
-      const alpha = 0.32 + pseudoRand(i * 9 + 5) * 0.45;
+      const alpha = 0.34 + pseudoRand(i * 9 + 5) * 0.48;
       ctx.save();
       ctx.translate(px, py);
       ctx.rotate(rot);
@@ -1381,8 +1540,13 @@ export function hitTestElement(
 
     if (localX < 0 || localX > el.width || localY < 0 || localY > el.height) continue;
 
-    // 中空の装飾枠（corner-frame や 塗り透明の rect）は枠線付近だけ当たり判定にして、内側の文字・スクショ選択を邪魔しない
-    if (el.type === 'shape' && (el.shapeKind === 'corner-frame' || (el.shapeKind === 'rect' && el.fillOpacity <= 0.02))) {
+    // 中空の装飾枠やなめらか霧フェードは背景クリック優先度を下げ、内側の文字・スクショ選択を邪魔しない
+    if (
+      el.type === 'shape' &&
+      (el.shapeKind === 'corner-frame' ||
+        el.shapeKind === 'gradient-fade' ||
+        (el.shapeKind === 'rect' && el.fillOpacity <= 0.02))
+    ) {
       const edgeBand = 24;
       const nearBorder =
         localX <= edgeBand ||

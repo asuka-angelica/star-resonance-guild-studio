@@ -96,7 +96,13 @@ export const DEFAULT_SS_EVENT_INFO: SsEventInfo = {
 
 export type ProjectPurpose = 'guild' | 'ss-event';
 
-export type EffectOverlayType = 'none' | 'snow' | 'sparkles' | 'petals';
+export type EffectOverlayType =
+  | 'none'
+  | 'snow'
+  | 'sparkles'
+  | 'petals'
+  | 'gold-dust'
+  | 'bokeh-glow';
 
 export type WatermarkStyle = 'none' | 'diagonal-grid' | 'bottom-bar';
 
@@ -152,6 +158,14 @@ export interface BaseElement {
   locked: boolean;
 }
 
+export type TextTextureType =
+  | 'none'
+  | 'frost-snow'
+  | 'gold-foil'
+  | 'galaxy'
+  | 'hologram'
+  | 'metallic-bevel';
+
 export interface TextElement extends BaseElement {
   type: 'text';
   text: string;
@@ -164,8 +178,17 @@ export interface TextElement extends BaseElement {
   fillMode: 'solid' | 'gradient';
   color: string;
   gradientFrom: string;
+  /** 3色光沢グラデーション用の中間色（任意） */
+  gradientMid?: string;
   gradientTo: string;
   gradientAngle: number;
+  /** 文字内部の質感テクスチャ＆ベベル（100%独自プロシージャル描画） */
+  textTexture?: TextTextureType;
+  /** 立体3D押し出しの厚み（0〜12px） */
+  extrudeDepth?: number;
+  extrudeColor?: string;
+  /** 文字のまわりに繊細な ＋ キラキラを自動配置 */
+  sparkleAccent?: boolean;
   innerStrokeEnabled: boolean;
   innerStrokeColor: string;
   innerStrokeWidth: number;
@@ -194,6 +217,8 @@ export type ImageFrameStyle = 'none' | 'rounded' | 'polaroid' | 'rpg' | 'diagona
 
 export type PhotoFilterPreset =
   | 'none'
+  | 'dreamy-glow'
+  | 'anime-poster'
   | 'cinematic'
   | 'pastel'
   | 'starlight'
@@ -272,7 +297,14 @@ export interface BadgeElement extends BaseElement {
   fontSize: number;
 }
 
-export type ShapeKind = 'rect' | 'line' | 'star-divider' | 'corner-frame' | 'privacy-blur';
+export type ShapeKind =
+  | 'rect'
+  | 'line'
+  | 'star-divider'
+  | 'asterisk-divider'
+  | 'corner-frame'
+  | 'gradient-fade'
+  | 'privacy-blur';
 
 export interface ShapeElement extends BaseElement {
   type: 'shape';
@@ -282,6 +314,7 @@ export interface ShapeElement extends BaseElement {
   strokeColor: string;
   strokeWidth: number;
   borderRadius: number;
+  fadeDirection?: 'bottom' | 'top' | 'left' | 'right';
 }
 
 export type CanvasElement =

@@ -685,6 +685,59 @@ export const LeftToolRail: React.FC<LeftToolRailProps> = ({
                     addElement({
                       id: `shp_${Math.random().toString(36).slice(2, 9)}`,
                       type: 'shape',
+                      label: '繊細オーナメント線（✳）',
+                      x: Math.round(project.width * 0.2),
+                      y: Math.round(project.height * 0.5),
+                      width: Math.round(project.width * 0.6),
+                      height: 36,
+                      rotation: 0,
+                      opacity: 0.92,
+                      visible: true,
+                      locked: false,
+                      shapeKind: 'asterisk-divider',
+                      fillColor: '#ffffff',
+                      fillOpacity: 1,
+                      strokeColor: '#e2e8f0',
+                      strokeWidth: 1.8,
+                      borderRadius: 0,
+                    })
+                  }
+                  className="rounded-lg border border-slate-300 bg-white px-2.5 py-2 text-xs font-bold text-slate-700 hover:bg-slate-50"
+                >
+                  ✳ 細線オーナメント
+                </button>
+                <button
+                  onClick={() =>
+                    addElement({
+                      id: `shp_${Math.random().toString(36).slice(2, 9)}`,
+                      type: 'shape',
+                      label: 'なめらか霧フェード',
+                      x: 0,
+                      y: Math.round(project.height * 0.52),
+                      width: project.width,
+                      height: Math.round(project.height * 0.48),
+                      rotation: 0,
+                      opacity: 1,
+                      visible: true,
+                      locked: false,
+                      shapeKind: 'gradient-fade',
+                      fadeDirection: 'bottom',
+                      fillColor: '#0f172a',
+                      fillOpacity: 0.85,
+                      strokeColor: '#ffffff',
+                      strokeWidth: 0,
+                      borderRadius: 0,
+                    })
+                  }
+                  className="rounded-lg border border-slate-300 bg-white px-2.5 py-2 text-xs font-bold text-slate-700 hover:bg-slate-50"
+                >
+                  🌫 なめらか霧フェード
+                </button>
+                <button
+                  onClick={() =>
+                    addElement({
+                      id: `shp_${Math.random().toString(36).slice(2, 9)}`,
+                      type: 'shape',
                       label: '名前・ID隠しモザイク',
                       x: Math.round(project.width * 0.35),
                       y: Math.round(project.height * 0.45),
@@ -840,9 +893,11 @@ export const LeftToolRail: React.FC<LeftToolRailProps> = ({
                 {(
                   [
                     { id: 'none', label: 'なし' },
-                    { id: 'snow', label: '❄ ふんわり雪' },
-                    { id: 'sparkles', label: '✨ 星屑キラキラ' },
-                    { id: 'petals', label: '🌸 桜・花びら' },
+                    { id: 'bokeh-glow', label: '💫 幻想オーロラ玉ボケ' },
+                    { id: 'gold-dust', label: '🎍 金粉＆お祝い' },
+                    { id: 'snow', label: '❄ リアル雪＆玉ボケ' },
+                    { id: 'sparkles', label: '✨ 星空＆光オーブ' },
+                    { id: 'petals', label: '🌸 舞う桜＆光漏れ' },
                   ] as { id: EffectOverlayType; label: string }[]
                 ).map((ef) => (
                   <button

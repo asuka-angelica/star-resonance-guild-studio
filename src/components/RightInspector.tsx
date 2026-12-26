@@ -18,6 +18,7 @@ import {
   PhotoFilterPreset,
   ShapeElement,
   TextElement,
+  TextTextureType,
 } from '../types/editor';
 import { INFO_CARD_THEME_PRESETS } from '../constants/infoCardThemes';
 import {
@@ -220,27 +221,87 @@ const TextInspector: React.FC<{
             className="h-9 w-full cursor-pointer rounded-lg border border-slate-300"
           />
         ) : (
-          <div className="grid grid-cols-2 gap-2">
-            <label className="text-[11px] font-bold text-slate-600">
-              色1（上・左）
+          <div className="space-y-2">
+            <div className="grid grid-cols-2 gap-2">
+              <label className="text-[11px] font-bold text-slate-600">
+                色1（上・左）
+                <input
+                  type="color"
+                  value={el.gradientFrom}
+                  onChange={(e) => onChange({ gradientFrom: e.target.value }, false)}
+                  className="mt-1 h-8 w-full cursor-pointer rounded border border-slate-300"
+                />
+              </label>
+              <label className="text-[11px] font-bold text-slate-600">
+                色2（下・右）
+                <input
+                  type="color"
+                  value={el.gradientTo}
+                  onChange={(e) => onChange({ gradientTo: e.target.value }, false)}
+                  className="mt-1 h-8 w-full cursor-pointer rounded border border-slate-300"
+                />
+              </label>
+            </div>
+            <label className="flex items-center justify-between text-[11px] font-bold text-slate-700">
+              <span>光沢ツヤ（3色クリスタル/金箔風）</span>
               <input
-                type="color"
-                value={el.gradientFrom}
-                onChange={(e) => onChange({ gradientFrom: e.target.value }, false)}
-                className="mt-1 h-8 w-full cursor-pointer rounded border border-slate-300"
-              />
-            </label>
-            <label className="text-[11px] font-bold text-slate-600">
-              色2（下・右）
-              <input
-                type="color"
-                value={el.gradientTo}
-                onChange={(e) => onChange({ gradientTo: e.target.value }, false)}
-                className="mt-1 h-8 w-full cursor-pointer rounded border border-slate-300"
+                type="checkbox"
+                checked={Boolean(el.gradientMid)}
+                onChange={(e) =>
+                  onChange({ gradientMid: e.target.checked ? '#bae6fd' : undefined }, true)
+                }
               />
             </label>
           </div>
         )}
+
+        <label className="flex items-center justify-between border-t border-slate-200 pt-2 text-[11px] font-extrabold text-slate-700">
+          <span>✨ 文字のまわりにキラキラ（＋）を散らす</span>
+          <input
+            type="checkbox"
+            checked={Boolean(el.sparkleAccent)}
+            onChange={(e) => onChange({ sparkleAccent: e.target.checked }, true)}
+          />
+        </label>
+      </div>
+
+      {/* 文字内部の質感テクスチャ＆立体3Dベベル（独自描画・権利フリー） */}
+      <div className="space-y-2 rounded-xl border border-indigo-100 bg-indigo-50/50 p-2.5">
+        <span className="block text-xs font-extrabold text-indigo-900">
+          文字の質感テクスチャ＆立体3D
+        </span>
+        <div className="grid grid-cols-3 gap-1">
+          {(
+            [
+              { id: 'none', label: '標準' },
+              { id: 'frost-snow', label: '❄ 積雪＆氷結' },
+              { id: 'gold-foil', label: '✨ 金箔ラメ' },
+              { id: 'galaxy', label: '🌌 星空内蔵' },
+              { id: 'hologram', label: '🌈 プリズム' },
+              { id: 'metallic-bevel', label: '💎 立体ツヤ' },
+            ] as { id: TextTextureType; label: string }[]
+          ).map((tx) => (
+            <button
+              key={tx.id}
+              onClick={() => onChange({ textTexture: tx.id }, true)}
+              className={`whitespace-nowrap rounded-lg border px-1.5 py-1.5 text-[10.5px] font-bold transition ${
+                (el.textTexture ?? 'none') === tx.id
+                  ? 'border-indigo-600 bg-indigo-600 text-white shadow-xs'
+                  : 'border-slate-200 bg-white text-slate-700 hover:bg-slate-50'
+              }`}
+            >
+              {tx.label}
+            </button>
+          ))}
+        </div>
+        <PropSlider
+          label="立体3Dの厚み"
+          value={el.extrudeDepth ?? 0}
+          min={0}
+          max={10}
+          unit="px"
+          onChange={(v) => onChange({ extrudeDepth: v }, false)}
+        />
       </div>
 
       {/* ワンクリック文字デザイン */}
@@ -671,11 +732,13 @@ const ImageInspector: React.FC<{
 
     {/* ワンクリック写真フィルター */}
     <div className="space-y-2 border-t border-slate-200 pt-3">
-      <p className="text-xs font-extrabold text-slate-800">ワンクリック写真フィルター（色味）</p>
+      <p className="text-xs font-extrabold text-slate-800">ワンクリック写真フィルター（ポスター仕上げ）</p>
       <div className="grid grid-cols-3 gap-1.5">
         {(
           [
             { id: 'none', label: 'オリジナル' },
+            { id: 'dreamy-glow', label: '✨ 発光グロー' },
+            { id: 'anime-poster', label: '🎬 ポスター' },
             { id: 'cinematic', label: 'シネマ' },
             { id: 'pastel', label: 'ふんわり' },
             { id: 'starlight', label: '星空クール' },
@@ -1084,6 +1147,33 @@ const ShapeInspector: React.FC<{
 }> = ({ el, onChange }) => (
   <div className="space-y-4">
     <h3 className="text-sm font-extrabold text-slate-900">装飾パーツの編集</h3>
+    {el.shapeKind === 'gradient-fade' && (
+      <div>
+        <span className="mb-1 block text-xs font-bold text-slate-700">霧フェードの向き</span>
+        <div className="grid grid-cols-4 gap-1">
+          {(
+            [
+              { id: 'bottom', label: '下から' },
+              { id: 'top', label: '上から' },
+              { id: 'left', label: '左から' },
+              { id: 'right', label: '右から' },
+            ] as const
+          ).map((d) => (
+            <button
+              key={d.id}
+              onClick={() => onChange({ fadeDirection: d.id }, true)}
+              className={`rounded-lg border py-1.5 text-xs font-bold ${
+                (el.fadeDirection || 'bottom') === d.id
+                  ? 'border-blue-600 bg-blue-50 text-blue-700'
+                  : 'border-slate-200 bg-white text-slate-700'
+              }`}
+            >
+              {d.label}
+            </button>
+          ))}
+        </div>
+      </div>
+    )}
     <div className="grid grid-cols-2 gap-2">
       <label className="text-xs font-bold text-slate-700">
         塗りつぶし色

@@ -41,14 +41,10 @@ export const HomeView: React.FC<HomeViewProps> = ({ onOpenProject }) => {
   const [templateThumbs, setTemplateThumbs] = useState<Record<string, string>>({});
   const fileInputRef = useRef<HTMLInputElement>(null);
 
-  // 全テンプレートの実際のCanvas縮小プレビューを生成（見た目・比率が一目で分かるように）
+  // 全テンプレートの実際のCanvas縮小プレビューを即時生成（フォント完了後にさらに高精細再描画）
   useEffect(() => {
     let cancelled = false;
-    const generate = async () => {
-      if (document.fonts && document.fonts.ready) {
-        await document.fonts.ready.catch(() => {});
-      }
-      if (cancelled) return;
+    const renderAll = () => {
       const map: Record<string, string> = {};
       for (const tpl of TEMPLATES) {
         try {
@@ -59,7 +55,14 @@ export const HomeView: React.FC<HomeViewProps> = ({ onOpenProject }) => {
       }
       if (!cancelled) setTemplateThumbs(map);
     };
-    generate();
+    renderAll();
+    if (document.fonts && document.fonts.ready) {
+      document.fonts.ready
+        .then(() => {
+          if (!cancelled) renderAll();
+        })
+        .catch(() => {});
+    }
     return () => {
       cancelled = true;
     };
@@ -277,7 +280,7 @@ export const HomeView: React.FC<HomeViewProps> = ({ onOpenProject }) => {
                 </div>
                 <h3 className="text-lg font-extrabold text-slate-900">メンバー募集カード</h3>
                 <p className="mt-1.5 text-sm leading-relaxed text-slate-600">
-                  かわいい・ポップ・和風・雑誌風など8種の要項デザインでギルドIDや活動内容を整理！
+                  透過ガラス・かわいい・ポップ・和風・雑誌風など9種の要項デザインでギルドIDや活動内容を整理！
                 </p>
               </div>
               <span className="mt-4 inline-flex items-center text-sm font-bold text-indigo-600 group-hover:translate-x-1 transition">
@@ -535,6 +538,17 @@ export const HomeView: React.FC<HomeViewProps> = ({ onOpenProject }) => {
           </div>
         </section>
       </main>
+
+      {/* 非公式ファンツール免責フッター */}
+      <footer className="mt-8 border-t border-slate-200 bg-white/80 px-4 py-6 text-center text-[11px] leading-relaxed text-slate-500">
+        <p className="mx-auto max-w-3xl">
+          ※本ツールは非公式のファンメイドツールであり、ゲーム運営・権利元とは一切関係ありません。
+          『ブループロトコル：スターレゾナンス（BLUE PROTOCOL: STAR RESONANCE）』に関する著作権・商標権その他一切の権利は各権利者に帰属します。
+        </p>
+        <p className="mx-auto mt-1 max-w-3xl">
+          スクリーンショットの加工・SNS投稿は、公式の利用規約・ガイドラインに従って非営利の範囲でお楽しみください（元のSSに公式表記がある場合は消さないようご注意ください）。
+        </p>
+      </footer>
 
       {/* 使い方モーダル */}
       {showGuide && (

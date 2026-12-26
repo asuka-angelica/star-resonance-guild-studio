@@ -229,6 +229,10 @@ export const ExportModal: React.FC<ExportModalProps> = ({ onClose }) => {
               className="w-full rounded-lg border border-slate-300 bg-white p-3 text-xs leading-relaxed text-slate-800 focus:border-blue-500 focus:outline-none"
             />
           </div>
+
+          <p className="text-[11px] leading-relaxed text-slate-500">
+            ※スクショの加工・SNS投稿は、公式の利用規約・ガイドラインに沿って非営利の範囲でお楽しみください（元のSSに公式表記がある場合は消さないようご注意いただき、他プレイヤーの名前・UID保護にはモザイク機能をご活用ください）。
+          </p>
         </div>
       </div>
     </div>

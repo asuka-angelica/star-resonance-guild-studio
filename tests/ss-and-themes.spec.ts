@@ -111,7 +111,7 @@ test.describe('新機能検証：募集要項8種デザイン＆SS集会・撮�
     // 背景タブで雪・星屑エフェクト＆透過ウォーターマーク（斜め全面）切替が動作すること
     await page.getByRole('button', { name: '背景', exact: true }).click();
     const beforeSnow = await canvas.evaluate((c: HTMLCanvasElement) => c.toDataURL('image/png'));
-    await page.getByRole('button', { name: /星屑キラキラ/ }).click();
+    await page.getByRole('button', { name: /星空＆光オーブ/ }).click();
     await page.waitForTimeout(120);
     const afterSparkle = await canvas.evaluate((c: HTMLCanvasElement) => c.toDataURL('image/png'));
     expect(afterSparkle).not.toBe(beforeSnow);
@@ -162,7 +162,7 @@ test.describe('新機能検証：募集要項8種デザイン＆SS集会・撮�
     await expect(page.getByText('スクショの編集')).toBeVisible();
 
     // 3. ワンクリック写真フィルター＆名前・UID隠しモザイク追加が動作すること
-    await expect(page.getByText('ワンクリック写真フィルター（色味）')).toBeVisible();
+    await expect(page.getByText('ワンクリック写真フィルター（ポスター仕上げ）')).toBeVisible();
     await page.getByRole('button', { name: 'シネマ' }).click();
 
     await page.getByRole('button', { name: 'バッジ', exact: true }).click();

@@ -1,4 +1,4 @@
-import { TextElement } from '../types/editor';
+import { TextElement, TextTextureType } from '../types/editor';
 
 const VERTICAL_ROTATE_CHARS = new Set([
   'ー',
@@ -32,7 +32,25 @@ const VERTICAL_ROTATE_CHARS = new Set([
   '|',
 ]);
 
-const VERTICAL_OFFSET_CHARS = new Set(['、', '。', '，', '．', 'ゃ', 'ゅ', 'ょ', 'っ', 'ぁ', 'ぃ', 'ぅ', 'ぇ', 'ぉ', 'ャ', 'ュ', 'ョ', 'ッ']);
+const VERTICAL_OFFSET_CHARS = new Set([
+  '、',
+  '。',
+  '，',
+  '．',
+  'ゃ',
+  'ゅ',
+  'ょ',
+  'っ',
+  'ぁ',
+  'ぃ',
+  'ぅ',
+  'ぇ',
+  'ぉ',
+  'ャ',
+  'ュ',
+  'ョ',
+  'ッ',
+]);
 
 export function hexToRgba(hex: string, alpha: number): string {
   if (!hex) return `rgba(0,0,0,${alpha})`;
@@ -79,7 +97,8 @@ function createLinearGradientForBox(
   h: number,
   angleDeg: number,
   from: string,
-  to: string
+  to: string,
+  mid?: string
 ): CanvasGradient {
   const rad = ((angleDeg - 90) * Math.PI) / 180;
   const cx = x + w / 2;
@@ -90,9 +109,56 @@ function createLinearGradientForBox(
   const x1 = cx + Math.cos(rad) * halfLen;
   const y1 = cy + Math.sin(rad) * halfLen;
   const grad = ctx.createLinearGradient(x0, y0, x1, y1);
-  grad.addColorStop(0, from);
-  grad.addColorStop(1, to);
+  if (mid) {
+    grad.addColorStop(0, from);
+    grad.addColorStop(0.42, mid);
+    grad.addColorStop(0.56, '#ffffff');
+    grad.addColorStop(1, to);
+  } else {
+    grad.addColorStop(0, from);
+    grad.addColorStop(1, to);
+  }
   return grad;
+}
+
+function drawTextSparkleAccents(
+  ctx: CanvasRenderingContext2D,
+  width: number,
+  height: number,
+  fontSize: number
+) {
+  ctx.save();
+  const armBase = Math.max(8, Math.min(20, Math.round(fontSize * 0.22)));
+  const spots = [
+    { x: width * 0.14, y: height * 0.14, s: 1.0, a: 0.92 },
+    { x: width * 0.56, y: height * 0.06, s: 1.15, a: 0.95 },
+    { x: width * 0.87, y: height * 0.18, s: 0.92, a: 0.88 },
+    { x: width * 0.28, y: height * 0.86, s: 0.65, a: 0.65 },
+  ];
+
+  for (const sp of spots) {
+    const arm = armBase * sp.s;
+    ctx.save();
+    ctx.translate(sp.x, sp.y);
+    ctx.shadowColor = 'rgba(255, 255, 255, 0.9)';
+    ctx.shadowBlur = 8;
+    ctx.strokeStyle = `rgba(255, 255, 255, ${sp.a})`;
+    ctx.lineWidth = Math.max(1.8, arm * 0.14);
+    ctx.lineCap = 'round';
+    ctx.beginPath();
+    ctx.moveTo(-arm, 0);
+    ctx.lineTo(arm, 0);
+    ctx.moveTo(0, -arm);
+    ctx.lineTo(0, arm);
+    ctx.stroke();
+
+    ctx.fillStyle = `rgba(255, 255, 255, ${sp.a})`;
+    ctx.beginPath();
+    ctx.arc(0, 0, Math.max(1.5, arm * 0.18), 0, Math.PI * 2);
+    ctx.fill();
+    ctx.restore();
+  }
+  ctx.restore();
 }
 
 function measureLineWidth(ctx: CanvasRenderingContext2D, line: string, letterSpacing: number): number {
@@ -158,68 +224,82 @@ function drawSpacedLine(
   }
 }
 
-function drawVerticalColumns(
+interface ComputedLayout {
+  fontStr: string;
+  innerX: number;
+  innerY: number;
+  innerW: number;
+  innerH: number;
+  lines?: string[];
+  lineH?: number;
+  startY?: number;
+  columns?: string[][];
+  stepY?: number;
+  colStepX?: number;
+  startColX?: number;
+}
+
+function computeLayout(ctx: CanvasRenderingContext2D, el: TextElement): ComputedLayout {
+  const padX = el.plateEnabled ? el.platePaddingX : 8;
+  const padY = el.plateEnabled ? el.platePaddingY : 6;
+  const innerX = padX;
+  const innerY = padY;
+  const innerW = Math.max(20, el.width - padX * 2);
+  const innerH = Math.max(20, el.height - padY * 2);
+  const fontStr = `${el.fontWeight} ${el.fontSize}px "${el.fontFamily}", "Noto Sans JP", sans-serif`;
+  ctx.font = fontStr;
+
+  if (el.writingMode === 'vertical') {
+    const paragraphs = el.text.split('\n');
+    const stepY = el.fontSize + el.letterSpacing;
+    const colStepX = el.fontSize * el.lineHeight;
+    const columns: string[][] = [];
+    const maxCharsPerCol = Math.max(1, Math.floor((innerH + el.letterSpacing) / Math.max(8, stepY)));
+
+    for (const para of paragraphs) {
+      const chars = Array.from(para);
+      if (chars.length === 0) {
+        columns.push([]);
+        continue;
+      }
+      for (let i = 0; i < chars.length; i += maxCharsPerCol) {
+        columns.push(chars.slice(i, i + maxCharsPerCol));
+      }
+    }
+
+    const totalColsWidth = columns.length * colStepX;
+    let startColX = innerX + innerW - colStepX / 2;
+    if (el.align === 'center') {
+      startColX = innerX + (innerW + totalColsWidth) / 2 - colStepX / 2;
+    } else if (el.align === 'left') {
+      startColX = innerX + totalColsWidth - colStepX / 2;
+    }
+    return { fontStr, innerX, innerY, innerW, innerH, columns, stepY, colStepX, startColX };
+  }
+
+  const lines = wrapHorizontalLines(ctx, el.text, innerW, el.letterSpacing);
+  const lineH = el.fontSize * el.lineHeight;
+  const totalTextH = lines.length * lineH;
+  const startY = innerY + Math.max(0, (innerH - totalTextH) / 2) + lineH / 2;
+  return { fontStr, innerX, innerY, innerW, innerH, lines, lineH, startY };
+}
+
+function drawGlyphs(
   ctx: CanvasRenderingContext2D,
   el: TextElement,
-  innerX: number,
-  innerY: number,
-  innerW: number,
-  innerH: number,
-  fillStyle: string | CanvasGradient
+  layout: ComputedLayout,
+  mode: 'fill' | 'stroke',
+  offsetX = 0,
+  offsetY = 0
 ) {
-  const paragraphs = el.text.split('\n');
-  const stepY = el.fontSize + el.letterSpacing;
-  const colStepX = el.fontSize * el.lineHeight;
-
-  const columns: string[][] = [];
-  const maxCharsPerCol = Math.max(1, Math.floor((innerH + el.letterSpacing) / Math.max(8, stepY)));
-
-  for (const para of paragraphs) {
-    const chars = Array.from(para);
-    if (chars.length === 0) {
-      columns.push([]);
-      continue;
-    }
-    for (let i = 0; i < chars.length; i += maxCharsPerCol) {
-      columns.push(chars.slice(i, i + maxCharsPerCol));
-    }
-  }
-
-  const totalColsWidth = columns.length * colStepX;
-  let startColX = innerX + innerW - colStepX / 2;
-  if (el.align === 'center') {
-    startColX = innerX + (innerW + totalColsWidth) / 2 - colStepX / 2;
-  } else if (el.align === 'left') {
-    startColX = innerX + totalColsWidth - colStepX / 2;
-  }
-
-  const drawPass = (pass: 'shadow' | 'outer' | 'inner' | 'fill') => {
-    ctx.save();
+  ctx.font = layout.fontStr;
+  if (el.writingMode === 'vertical' && layout.columns) {
     ctx.textAlign = 'center';
     ctx.textBaseline = 'middle';
-    ctx.lineJoin = 'round';
-    ctx.lineCap = 'round';
-
-    if (pass === 'shadow') {
-      ctx.shadowColor = el.shadowColor;
-      ctx.shadowBlur = el.shadowBlur;
-      ctx.shadowOffsetX = el.shadowOffsetX;
-      ctx.shadowOffsetY = el.shadowOffsetY;
-      ctx.fillStyle = el.shadowColor;
-    } else if (pass === 'outer') {
-      ctx.strokeStyle = el.outerStrokeColor;
-      ctx.lineWidth = (el.innerStrokeEnabled ? el.innerStrokeWidth : 0) * 2 + el.outerStrokeWidth * 2;
-    } else if (pass === 'inner') {
-      ctx.strokeStyle = el.innerStrokeColor;
-      ctx.lineWidth = el.innerStrokeWidth * 2;
-    } else {
-      ctx.fillStyle = fillStyle;
-    }
-
-    columns.forEach((col, colIdx) => {
-      const colX = startColX - colIdx * colStepX;
+    layout.columns.forEach((col, colIdx) => {
+      const colX = (layout.startColX ?? 0) - colIdx * (layout.colStepX ?? el.fontSize) + offsetX;
       col.forEach((ch, rowIdx) => {
-        const cy = innerY + el.fontSize / 2 + rowIdx * stepY;
+        const cy = layout.innerY + el.fontSize / 2 + rowIdx * (layout.stepY ?? el.fontSize) + offsetY;
         ctx.save();
         ctx.translate(colX, cy);
         if (VERTICAL_ROTATE_CHARS.has(ch)) {
@@ -227,22 +307,288 @@ function drawVerticalColumns(
         } else if (VERTICAL_OFFSET_CHARS.has(ch)) {
           ctx.translate(el.fontSize * 0.18, -el.fontSize * 0.16);
         }
-        if (pass === 'outer' || pass === 'inner') {
-          ctx.strokeText(ch, 0, 0);
-        } else {
-          ctx.fillText(ch, 0, 0);
-        }
+        if (mode === 'stroke') ctx.strokeText(ch, 0, 0);
+        else ctx.fillText(ch, 0, 0);
         ctx.restore();
       });
     });
+    return;
+  }
 
-    ctx.restore();
+  ctx.textAlign = 'left';
+  ctx.textBaseline = 'middle';
+  (layout.lines ?? ['']).forEach((line, idx) => {
+    const lw = measureLineWidth(ctx, line, el.letterSpacing);
+    let lx = layout.innerX;
+    if (el.align === 'center') lx = layout.innerX + (layout.innerW - lw) / 2;
+    else if (el.align === 'right') lx = layout.innerX + layout.innerW - lw;
+    const ly = (layout.startY ?? 0) + idx * (layout.lineH ?? el.fontSize);
+    drawSpacedLine(ctx, line, lx + offsetX, ly + offsetY, el.letterSpacing, mode);
+  });
+}
+
+/**
+ * 100%独自プロシージャル描画による文字テクスチャ＆内側ベベル合成（外部素材不使用）
+ * Canvas 2D の source-atop / destination-out で文字の輪郭内だけに雪・金箔・星空・ホログラム・3Dベベルを描画
+ */
+function renderTexturedGlyphCanvas(
+  el: TextElement,
+  layout: ComputedLayout,
+  baseFill: string | CanvasGradient,
+  texture: TextTextureType
+): HTMLCanvasElement | null {
+  const pad = 16;
+  const cw = Math.max(16, Math.ceil(el.width + pad * 2));
+  const ch = Math.max(16, Math.ceil(el.height + pad * 2));
+
+  const mainOff = document.createElement('canvas');
+  mainOff.width = cw;
+  mainOff.height = ch;
+  const octx = mainOff.getContext('2d');
+  if (!octx) return null;
+
+  // 1. ベース塗りで文字シルエットを描画
+  octx.save();
+  octx.translate(pad, pad);
+  octx.fillStyle = baseFill;
+  drawGlyphs(octx, el, layout, 'fill');
+  octx.restore();
+
+  // シルエットマスク（トップリム積雪・内側ベベル抽出用）
+  const maskCanvas = document.createElement('canvas');
+  maskCanvas.width = cw;
+  maskCanvas.height = ch;
+  const mctx = maskCanvas.getContext('2d');
+  if (mctx) {
+    mctx.translate(pad, pad);
+    mctx.fillStyle = '#ffffff';
+    drawGlyphs(mctx, el, layout, 'fill');
+  }
+
+  const pseudoRand = (n: number) => {
+    const x = Math.sin(n * 91.3 + 417.1) * 43758.5453123;
+    return x - Math.floor(x);
   };
 
-  if (el.shadowEnabled) drawPass('shadow');
-  if (el.outerStrokeEnabled && el.outerStrokeWidth > 0) drawPass('outer');
-  if (el.innerStrokeEnabled && el.innerStrokeWidth > 0) drawPass('inner');
-  drawPass('fill');
+  // 2. source-atop で文字の輪郭内だけにプロシージャル質感を流し込む
+  octx.save();
+  octx.globalCompositeOperation = 'source-atop';
+
+  if (texture === 'frost-snow') {
+    // 氷結メタルベース（雪の純白が映えるよう青銀・氷グレーのコントラストを強調）
+    const iceGrad = octx.createLinearGradient(0, pad, 0, ch - pad);
+    iceGrad.addColorStop(0, '#cbd5e1');
+    iceGrad.addColorStop(0.28, '#93c5fd');
+    iceGrad.addColorStop(0.54, '#e2e8f0');
+    iceGrad.addColorStop(0.78, '#64748b');
+    iceGrad.addColorStop(1, '#334155');
+    octx.fillStyle = iceGrad;
+    octx.fillRect(0, 0, cw, ch);
+
+    // 氷の斜め結晶ファセット反射
+    for (let i = 0; i < 16; i++) {
+      const fx = pseudoRand(i * 4 + 1) * cw;
+      const fw = 16 + pseudoRand(i * 4 + 2) * 48;
+      octx.fillStyle = i % 2 === 0 ? 'rgba(255,255,255,0.34)' : 'rgba(30,58,138,0.22)';
+      octx.beginPath();
+      octx.moveTo(fx, 0);
+      octx.lineTo(fx + fw, 0);
+      octx.lineTo(fx + fw - ch * 0.45, ch);
+      octx.lineTo(fx - ch * 0.45, ch);
+      octx.closePath();
+      octx.fill();
+    }
+
+    // 文字内部の細かな霜・氷粒テクスチャ
+    for (let i = 0; i < 160; i++) {
+      const sx = pseudoRand(i * 3 + 11) * cw;
+      const sy = pseudoRand(i * 3 + 12) * ch;
+      const sr = 0.8 + pseudoRand(i * 3 + 13) * 2.4;
+      octx.fillStyle = `rgba(255,255,255,${(0.28 + pseudoRand(i * 3 + 14) * 0.52).toFixed(2)})`;
+      octx.beginPath();
+      octx.arc(sx, sy, sr, 0, Math.PI * 2);
+      octx.fill();
+    }
+  } else if (texture === 'gold-foil') {
+    // リアル金箔ベース
+    const gGrad = octx.createLinearGradient(0, pad, 0, ch - pad);
+    gGrad.addColorStop(0, '#fef9c3');
+    gGrad.addColorStop(0.32, '#fde047');
+    gGrad.addColorStop(0.52, '#f59e0b');
+    gGrad.addColorStop(0.72, '#fef08a');
+    gGrad.addColorStop(1, '#92400e');
+    octx.fillStyle = gGrad;
+    octx.fillRect(0, 0, cw, ch);
+
+    // 金属の斜め鏡面反射帯
+    for (let i = 0; i < 6; i++) {
+      const sx = (cw / 6) * i + 20;
+      const sheen = octx.createLinearGradient(sx - 35, 0, sx + 35, ch);
+      sheen.addColorStop(0, 'rgba(255,255,255,0)');
+      sheen.addColorStop(0.5, 'rgba(255,253,235,0.52)');
+      sheen.addColorStop(1, 'rgba(255,255,255,0)');
+      octx.fillStyle = sheen;
+      octx.fillRect(0, 0, cw, ch);
+    }
+
+    // 微細な金箔ラメ・箔ムラ粒子
+    for (let i = 0; i < 260; i++) {
+      const gx = pseudoRand(i * 5 + 3) * cw;
+      const gy = pseudoRand(i * 5 + 4) * ch;
+      const gs = 1.1 + pseudoRand(i * 5 + 5) * 3.2;
+      const bright = i % 3 !== 0;
+      octx.fillStyle = bright
+        ? `rgba(255, 252, 220, ${(0.35 + pseudoRand(i * 5 + 6) * 0.6).toFixed(2)})`
+        : `rgba(120, 53, 15, ${(0.18 + pseudoRand(i * 5 + 6) * 0.25).toFixed(2)})`;
+      octx.save();
+      octx.translate(gx, gy);
+      octx.rotate(pseudoRand(i * 5 + 7) * Math.PI);
+      octx.fillRect(-gs / 2, -gs / 2, gs, gs * 0.75);
+      octx.restore();
+    }
+  } else if (texture === 'galaxy') {
+    // 星空・ギャラクシー内蔵ロゴ
+    const spaceGrad = octx.createLinearGradient(0, 0, cw, ch);
+    spaceGrad.addColorStop(0, '#0f172a');
+    spaceGrad.addColorStop(0.35, '#312e81');
+    spaceGrad.addColorStop(0.68, '#6d28d9');
+    spaceGrad.addColorStop(1, '#0284c7');
+    octx.fillStyle = spaceGrad;
+    octx.fillRect(0, 0, cw, ch);
+
+    // 星雲クラウド
+    const nebulaColors = ['56, 189, 248', '232, 121, 249', '167, 139, 250', '125, 211, 252'];
+    for (let i = 0; i < 10; i++) {
+      const nx = pseudoRand(i * 4 + 41) * cw;
+      const ny = pseudoRand(i * 4 + 42) * ch;
+      const nr = Math.max(30, el.fontSize * (0.65 + pseudoRand(i * 4 + 43) * 0.9));
+      const ng = octx.createRadialGradient(nx, ny, 0, nx, ny, nr);
+      ng.addColorStop(0, `rgba(${nebulaColors[i % nebulaColors.length]}, 0.58)`);
+      ng.addColorStop(1, `rgba(${nebulaColors[i % nebulaColors.length]}, 0)`);
+      octx.fillStyle = ng;
+      octx.beginPath();
+      octx.arc(nx, ny, nr, 0, Math.PI * 2);
+      octx.fill();
+    }
+
+    // 閉じ込められた星屑
+    for (let i = 0; i < 190; i++) {
+      const sx = pseudoRand(i * 3 + 71) * cw;
+      const sy = pseudoRand(i * 3 + 72) * ch;
+      const sr = 0.7 + pseudoRand(i * 3 + 73) * 2.1;
+      octx.fillStyle =
+        i % 5 === 0
+          ? 'rgba(254, 240, 138, 0.95)'
+          : `rgba(255, 255, 255, ${(0.45 + pseudoRand(i * 3 + 74) * 0.55).toFixed(2)})`;
+      octx.beginPath();
+      octx.arc(sx, sy, sr, 0, Math.PI * 2);
+      octx.fill();
+    }
+  } else if (texture === 'hologram') {
+    // ホログラム・プリズム光沢
+    const holo = octx.createLinearGradient(0, 0, cw, ch);
+    holo.addColorStop(0, '#bae6fd');
+    holo.addColorStop(0.22, '#e9d5ff');
+    holo.addColorStop(0.45, '#fbcfe8');
+    holo.addColorStop(0.68, '#fef08a');
+    holo.addColorStop(0.86, '#a7f3d0');
+    holo.addColorStop(1, '#7dd3fc');
+    octx.fillStyle = holo;
+    octx.fillRect(0, 0, cw, ch);
+
+    // 鋭い斜めホログラム反射筋
+    for (let i = 0; i < 8; i++) {
+      const hx = (cw / 7) * i;
+      octx.fillStyle = 'rgba(255, 255, 255, 0.45)';
+      octx.beginPath();
+      octx.moveTo(hx, 0);
+      octx.lineTo(hx + 22, 0);
+      octx.lineTo(hx - ch * 0.55 + 22, ch);
+      octx.lineTo(hx - ch * 0.55, ch);
+      octx.closePath();
+      octx.fill();
+    }
+
+    // プリズム粒子
+    for (let i = 0; i < 90; i++) {
+      const px = pseudoRand(i * 3 + 91) * cw;
+      const py = pseudoRand(i * 3 + 92) * ch;
+      octx.fillStyle = 'rgba(255,255,255,0.85)';
+      octx.beginPath();
+      octx.arc(px, py, 1 + pseudoRand(i * 3 + 93) * 1.8, 0, Math.PI * 2);
+      octx.fill();
+    }
+  } else if (texture === 'metallic-bevel') {
+    // ぷっくり立体ツヤ（上部光沢バンド）
+    const gloss = octx.createLinearGradient(0, pad, 0, pad + el.fontSize * 0.6);
+    gloss.addColorStop(0, 'rgba(255,255,255,0.58)');
+    gloss.addColorStop(0.55, 'rgba(255,255,255,0.22)');
+    gloss.addColorStop(1, 'rgba(255,255,255,0)');
+    octx.fillStyle = gloss;
+    octx.fillRect(0, 0, cw, ch);
+  }
+
+  // 3. 文字ストロークの上辺ハイライト（積雪キャップ or 立体ベベル光沢）＋ 下辺内側シャドウ
+  if (mctx) {
+    const rimCanvas = document.createElement('canvas');
+    rimCanvas.width = cw;
+    rimCanvas.height = ch;
+    const rctx = rimCanvas.getContext('2d');
+    if (rctx) {
+      // 上辺（積雪は厚め・ふっくら、他はくっきりベベル）
+      const topShift =
+        texture === 'frost-snow'
+          ? Math.max(5.5, Math.min(13, el.fontSize * 0.145))
+          : Math.max(2, Math.min(4.5, el.fontSize * 0.045));
+
+      rctx.drawImage(maskCanvas, 0, 0);
+      rctx.globalCompositeOperation = 'destination-out';
+      rctx.drawImage(maskCanvas, 0, topShift);
+
+      octx.save();
+      if (texture === 'frost-snow') {
+        // 文字上辺にこんもり積もった純白の雪＋雪の下に落ちる青い影
+        octx.globalCompositeOperation = 'source-atop';
+        octx.shadowColor = 'rgba(30, 58, 138, 0.55)';
+        octx.shadowBlur = 3;
+        octx.shadowOffsetY = 2.5;
+        octx.globalAlpha = 1;
+        octx.drawImage(rimCanvas, 0, 0);
+        // 文字輪郭の少し上にもふんわり雪をかぶせて積雪感を強調
+        octx.globalCompositeOperation = 'source-over';
+        octx.shadowColor = 'rgba(255, 255, 255, 0.9)';
+        octx.shadowBlur = 2;
+        octx.shadowOffsetY = 0;
+        octx.drawImage(rimCanvas, 0, -1.6);
+        octx.drawImage(rimCanvas, 0, -0.6);
+      } else {
+        octx.globalCompositeOperation = 'source-atop';
+        octx.globalAlpha = texture === 'metallic-bevel' ? 0.82 : 0.65;
+        octx.drawImage(rimCanvas, 0, 0);
+      }
+      octx.restore();
+
+      // 下右辺の内側立体シャドウ（エンボス感）
+      rctx.globalCompositeOperation = 'source-over';
+      rctx.clearRect(0, 0, cw, ch);
+      rctx.fillStyle = texture === 'frost-snow' ? '#1e3a8a' : '#020617';
+      rctx.fillRect(0, 0, cw, ch);
+      rctx.globalCompositeOperation = 'destination-in';
+      rctx.drawImage(maskCanvas, 0, 0);
+      rctx.globalCompositeOperation = 'destination-out';
+      const botShift = Math.max(1.5, Math.min(3.5, el.fontSize * 0.038));
+      rctx.drawImage(maskCanvas, -botShift * 0.7, -botShift);
+
+      octx.save();
+      octx.globalCompositeOperation = 'source-atop';
+      octx.globalAlpha = texture === 'metallic-bevel' ? 0.42 : 0.3;
+      octx.drawImage(rimCanvas, 0, 0);
+      octx.restore();
+    }
+  }
+
+  octx.restore();
+  return mainOff;
 }
 
 export function drawTextElement(ctx: CanvasRenderingContext2D, el: TextElement) {
@@ -262,72 +608,85 @@ export function drawTextElement(ctx: CanvasRenderingContext2D, el: TextElement) 
     ctx.restore();
   }
 
-  const padX = el.plateEnabled ? el.platePaddingX : 8;
-  const padY = el.plateEnabled ? el.platePaddingY : 6;
-  const innerX = padX;
-  const innerY = padY;
-  const innerW = Math.max(20, width - padX * 2);
-  const innerH = Math.max(20, height - padY * 2);
-
-  ctx.font = `${el.fontWeight} ${el.fontSize}px "${el.fontFamily}", "Noto Sans JP", sans-serif`;
-
+  const layout = computeLayout(ctx, el);
   const fillStyle: string | CanvasGradient =
     el.fillMode === 'gradient'
-      ? createLinearGradientForBox(ctx, innerX, innerY, innerW, innerH, el.gradientAngle, el.gradientFrom, el.gradientTo)
+      ? createLinearGradientForBox(
+          ctx,
+          layout.innerX,
+          layout.innerY,
+          layout.innerW,
+          layout.innerH,
+          el.gradientAngle,
+          el.gradientFrom,
+          el.gradientTo,
+          el.gradientMid
+        )
       : el.color;
 
-  if (el.writingMode === 'vertical') {
-    drawVerticalColumns(ctx, el, innerX, innerY, innerW, innerH, fillStyle);
-    return;
-  }
-
-  const lines = wrapHorizontalLines(ctx, el.text, innerW, el.letterSpacing);
-  const lineH = el.fontSize * el.lineHeight;
-  const totalTextH = lines.length * lineH;
-  const startY = innerY + Math.max(0, (innerH - totalTextH) / 2) + lineH / 2;
-
-  const drawPass = (pass: 'shadow' | 'outer' | 'inner' | 'fill') => {
+  // 1. 影・発光（ドロップシャドウ／グロー）
+  if (el.shadowEnabled) {
     ctx.save();
-    ctx.textAlign = 'left';
-    ctx.textBaseline = 'middle';
     ctx.lineJoin = 'round';
     ctx.lineCap = 'round';
-
-    if (pass === 'shadow') {
-      ctx.shadowColor = el.shadowColor;
-      ctx.shadowBlur = el.shadowBlur;
-      ctx.shadowOffsetX = el.shadowOffsetX;
-      ctx.shadowOffsetY = el.shadowOffsetY;
-      ctx.fillStyle = el.shadowColor;
-    } else if (pass === 'outer') {
-      ctx.strokeStyle = el.outerStrokeColor;
-      ctx.lineWidth = (el.innerStrokeEnabled ? el.innerStrokeWidth : 0) * 2 + el.outerStrokeWidth * 2;
-    } else if (pass === 'inner') {
-      ctx.strokeStyle = el.innerStrokeColor;
-      ctx.lineWidth = el.innerStrokeWidth * 2;
-    } else {
-      ctx.fillStyle = fillStyle;
-    }
-
-    lines.forEach((line, idx) => {
-      const lw = measureLineWidth(ctx, line, el.letterSpacing);
-      let lx = innerX;
-      if (el.align === 'center') lx = innerX + (innerW - lw) / 2;
-      else if (el.align === 'right') lx = innerX + innerW - lw;
-      const ly = startY + idx * lineH;
-
-      if (pass === 'outer' || pass === 'inner') {
-        drawSpacedLine(ctx, line, lx, ly, el.letterSpacing, 'stroke');
-      } else {
-        drawSpacedLine(ctx, line, lx, ly, el.letterSpacing, 'fill');
-      }
-    });
-
+    ctx.shadowColor = el.shadowColor;
+    ctx.shadowBlur = el.shadowBlur;
+    ctx.shadowOffsetX = el.shadowOffsetX;
+    ctx.shadowOffsetY = el.shadowOffsetY;
+    ctx.fillStyle = el.shadowColor;
+    drawGlyphs(ctx, el, layout, 'fill');
     ctx.restore();
-  };
+  }
 
-  if (el.shadowEnabled) drawPass('shadow');
-  if (el.outerStrokeEnabled && el.outerStrokeWidth > 0) drawPass('outer');
-  if (el.innerStrokeEnabled && el.innerStrokeWidth > 0) drawPass('inner');
-  drawPass('fill');
+  // 2. 立体3D押し出し（多段厚み）
+  const extrude = Math.max(0, Math.min(14, Math.round(el.extrudeDepth ?? 0)));
+  if (extrude > 0) {
+    ctx.save();
+    ctx.fillStyle = el.extrudeColor || '#0f172a';
+    for (let i = extrude; i >= 1; i--) {
+      drawGlyphs(ctx, el, layout, 'fill', i * 0.55, i * 0.9);
+    }
+    ctx.restore();
+  }
+
+  // 3. 外フチ・内フチ（袋文字）
+  if (el.outerStrokeEnabled && el.outerStrokeWidth > 0) {
+    ctx.save();
+    ctx.lineJoin = 'round';
+    ctx.lineCap = 'round';
+    ctx.strokeStyle = el.outerStrokeColor;
+    ctx.lineWidth =
+      (el.innerStrokeEnabled ? el.innerStrokeWidth : 0) * 2 + el.outerStrokeWidth * 2;
+    drawGlyphs(ctx, el, layout, 'stroke');
+    ctx.restore();
+  }
+
+  if (el.innerStrokeEnabled && el.innerStrokeWidth > 0) {
+    ctx.save();
+    ctx.lineJoin = 'round';
+    ctx.lineCap = 'round';
+    ctx.strokeStyle = el.innerStrokeColor;
+    ctx.lineWidth = el.innerStrokeWidth * 2;
+    drawGlyphs(ctx, el, layout, 'stroke');
+    ctx.restore();
+  }
+
+  // 4. 文字塗り（通常塗り OR 独自プロシージャル質感＋内側ベベル）
+  const texture = el.textTexture ?? 'none';
+  if (texture !== 'none') {
+    const texCanvas = renderTexturedGlyphCanvas(el, layout, fillStyle, texture);
+    if (texCanvas) {
+      ctx.drawImage(texCanvas, -16, -16);
+    }
+  } else {
+    ctx.save();
+    ctx.fillStyle = fillStyle;
+    drawGlyphs(ctx, el, layout, 'fill');
+    ctx.restore();
+  }
+
+  // 5. 文字まわりの繊細な ＋ キラキラ装飾
+  if (el.sparkleAccent) {
+    drawTextSparkleAccents(ctx, width, height, el.fontSize);
+  }
 }
