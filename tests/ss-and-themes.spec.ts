@@ -138,4 +138,54 @@ test.describe('新機能検証：募集要項8種デザイン＆SS集会・撮�
 
     expect(errors).toEqual([]);
   });
+
+  test('4. v1.1改善：実物テンプレサムネ・中空枠すり抜けクリック・写真フィルター・UID隠しモザイク・スマホライブプレビュー', async ({
+    page,
+  }) => {
+    const errors: string[] = [];
+    page.on('pageerror', (e) => errors.push(e.message));
+
+    await page.goto(TARGET_URL);
+    await page.waitForTimeout(400);
+
+    // 1. ホームのテンプレートカードに実物Canvasサムネイル画像が生成されていること
+    const thumbImgs = page.locator('main img[src^="data:image/jpeg;base64,"]');
+    expect(await thumbImgs.count()).toBeGreaterThanOrEqual(6);
+
+    // 2. 星空シネマ宣伝ポスターの中央クリックで中空装飾フレームに吸われずメイン背景SSが選ばれること
+    await page.getByRole('button', { name: /ギルド宣伝ポスター/ }).click();
+    const canvas = page.locator('canvas').first();
+    await expect(canvas).toBeVisible();
+    const box = await canvas.boundingBox();
+    expect(box).not.toBeNull();
+    await page.mouse.click(box!.x + box!.width * 0.5, box!.y + box!.height * 0.45);
+    await expect(page.getByText('スクショの編集')).toBeVisible();
+
+    // 3. ワンクリック写真フィルター＆名前・UID隠しモザイク追加が動作すること
+    await expect(page.getByText('ワンクリック写真フィルター（色味）')).toBeVisible();
+    await page.getByRole('button', { name: 'シネマ' }).click();
+
+    await page.getByRole('button', { name: 'バッジ', exact: true }).click();
+    const beforeMosaic = await canvas.evaluate((c: HTMLCanvasElement) => c.toDataURL('image/png'));
+    await page.getByRole('button', { name: /名前・UID隠しモザイク枠を追加/ }).click();
+    await page.waitForTimeout(120);
+    const afterMosaic = await canvas.evaluate((c: HTMLCanvasElement) => c.toDataURL('image/png'));
+    expect(afterMosaic).not.toBe(beforeMosaic);
+
+    // 4. スマホ（390x844）で作品名が見切れず、ドロワー展開中もキャンバスが上半分に見えること
+    await page.setViewportSize({ width: 390, height: 844 });
+    await page.waitForTimeout(250);
+    const titleBox = await page.getByLabel('作品名').boundingBox();
+    expect(titleBox).not.toBeNull();
+    expect(titleBox!.width).toBeGreaterThan(120);
+
+    await page.getByRole('button', { name: '写真・文字を追加' }).click();
+    await page.waitForTimeout(250);
+    const mobileCanvasBox = await canvas.boundingBox();
+    expect(mobileCanvasBox).not.toBeNull();
+    expect(mobileCanvasBox!.y).toBeGreaterThanOrEqual(70);
+    expect(mobileCanvasBox!.y + mobileCanvasBox!.height).toBeLessThanOrEqual(450);
+
+    expect(errors).toEqual([]);
+  });
 });

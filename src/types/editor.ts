@@ -192,6 +192,15 @@ export interface TextElement extends BaseElement {
 
 export type ImageFrameStyle = 'none' | 'rounded' | 'polaroid' | 'rpg' | 'diagonal';
 
+export type PhotoFilterPreset =
+  | 'none'
+  | 'cinematic'
+  | 'pastel'
+  | 'starlight'
+  | 'warm'
+  | 'vivid'
+  | 'mono';
+
 export interface ImageElement extends BaseElement {
   type: 'image';
   assetId: string;
@@ -207,6 +216,8 @@ export interface ImageElement extends BaseElement {
   brightness: number;
   contrast: number;
   blur: number;
+  /** ワンクリック写真フィルター（色調プリセット） */
+  photoFilter?: PhotoFilterPreset;
   caption?: string;
 }
 
@@ -261,7 +272,7 @@ export interface BadgeElement extends BaseElement {
   fontSize: number;
 }
 
-export type ShapeKind = 'rect' | 'line' | 'star-divider' | 'corner-frame';
+export type ShapeKind = 'rect' | 'line' | 'star-divider' | 'corner-frame' | 'privacy-blur';
 
 export interface ShapeElement extends BaseElement {
   type: 'shape';

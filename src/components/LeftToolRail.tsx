@@ -30,6 +30,7 @@ export type LeftTabId = 'photo' | 'text' | 'guild' | 'badge' | 'bg' | 'layers';
 interface LeftToolRailProps {
   activeTab: LeftTabId;
   onChangeTab: (tab: LeftTabId) => void;
+  layout?: 'vertical' | 'horizontal';
 }
 
 const BG_PALETTES = [
@@ -41,7 +42,11 @@ const BG_PALETTES = [
   { name: 'ダークモノトーン', from: '#090d16', to: '#1e293b', angle: 180 },
 ];
 
-export const LeftToolRail: React.FC<LeftToolRailProps> = ({ activeTab, onChangeTab }) => {
+export const LeftToolRail: React.FC<LeftToolRailProps> = ({
+  activeTab,
+  onChangeTab,
+  layout = 'vertical',
+}) => {
   const {
     project,
     assets,
@@ -229,31 +234,45 @@ export const LeftToolRail: React.FC<LeftToolRailProps> = ({ activeTab, onChangeT
 
   const assetEntries = Object.entries(assets);
 
+  const isHorizontal = layout === 'horizontal';
+
   return (
-    <aside className="flex h-full shrink-0 border-r border-slate-200 bg-white">
-      {/* アイコン＋日本語ラベルの左レール */}
-      <nav className="flex w-[72px] shrink-0 flex-col items-center gap-1 border-r border-slate-200 bg-slate-50 py-2">
+    <aside
+      className={`flex h-full shrink-0 bg-white ${
+        isHorizontal ? 'w-full flex-col' : 'border-r border-slate-200'
+      }`}
+    >
+      {/* アイコン＋日本語ラベルのタブバー（PCは縦レール、スマホドロワーは横スクロールバーで幅を広く確保） */}
+      <nav
+        className={
+          isHorizontal
+            ? 'flex shrink-0 items-center gap-1 overflow-x-auto border-b border-slate-200 bg-slate-50 px-2 py-1.5'
+            : 'flex w-[72px] shrink-0 flex-col items-center gap-1 border-r border-slate-200 bg-slate-50 py-2'
+        }
+      >
         {tabs.map((tab) => {
           const isActive = activeTab === tab.id;
           return (
             <button
               key={tab.id}
               onClick={() => onChangeTab(tab.id)}
-              className={`flex w-[60px] flex-col items-center gap-1 rounded-xl px-1 py-2.5 text-[11px] font-bold transition ${
+              className={`flex shrink-0 items-center gap-1 rounded-xl font-bold transition ${
+                isHorizontal ? 'px-2.5 py-1.5 text-xs' : 'w-[60px] flex-col px-1 py-2.5 text-[11px]'
+              } ${
                 isActive
                   ? 'bg-blue-600 text-white shadow-xs'
                   : 'text-slate-600 hover:bg-slate-200/70 hover:text-slate-900'
               }`}
             >
               {tab.icon}
-              <span>{tab.label}</span>
+              <span className="whitespace-nowrap">{tab.label}</span>
             </button>
           );
         })}
       </nav>
 
       {/* タブ詳細パネル */}
-      <div className="w-[270px] overflow-y-auto p-3.5 lg:w-[290px]">
+      <div className={isHorizontal ? 'min-h-0 flex-1 overflow-y-auto p-3.5' : 'w-[270px] overflow-y-auto p-3.5 lg:w-[290px]'}>
         {activeTab === 'photo' && (
           <div className="space-y-4">
             <div>
@@ -660,6 +679,32 @@ export const LeftToolRail: React.FC<LeftToolRailProps> = ({ activeTab, onChangeT
                   className="rounded-lg border border-slate-300 bg-white px-2.5 py-2 text-xs font-bold text-slate-700 hover:bg-slate-50"
                 >
                   ─ 区切り線
+                </button>
+                <button
+                  onClick={() =>
+                    addElement({
+                      id: `shp_${Math.random().toString(36).slice(2, 9)}`,
+                      type: 'shape',
+                      label: '名前・ID隠しモザイク',
+                      x: Math.round(project.width * 0.35),
+                      y: Math.round(project.height * 0.45),
+                      width: 260,
+                      height: 54,
+                      rotation: 0,
+                      opacity: 0.94,
+                      visible: true,
+                      locked: false,
+                      shapeKind: 'privacy-blur',
+                      fillColor: '#cbd5e1',
+                      fillOpacity: 0.95,
+                      strokeColor: '#ffffff',
+                      strokeWidth: 2,
+                      borderRadius: 10,
+                    })
+                  }
+                  className="col-span-2 rounded-lg border border-indigo-300 bg-indigo-50 px-2.5 py-2 text-xs font-extrabold text-indigo-700 hover:bg-indigo-100"
+                >
+                  🙈 名前・UID隠しモザイク枠を追加（スクショ配慮用）
                 </button>
               </div>
             </div>

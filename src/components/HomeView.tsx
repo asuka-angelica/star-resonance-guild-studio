@@ -25,6 +25,7 @@ import {
   saveProjectToDb,
 } from '../storage/projectDb';
 import { exportProjectFile, importProjectFile } from '../storage/projectFile';
+import { renderThumbnailDataUrl } from '../engine/canvasRenderer';
 
 interface HomeViewProps {
   onOpenProject: (project: Project, assets: Record<string, string>) => void;
@@ -37,7 +38,32 @@ export const HomeView: React.FC<HomeViewProps> = ({ onOpenProject }) => {
   const [showGuide, setShowGuide] = useState(false);
   const [toast, setToast] = useState<string | null>(null);
   const [isDraggingProjectFile, setIsDraggingProjectFile] = useState(false);
+  const [templateThumbs, setTemplateThumbs] = useState<Record<string, string>>({});
   const fileInputRef = useRef<HTMLInputElement>(null);
+
+  // 全テンプレートの実際のCanvas縮小プレビューを生成（見た目・比率が一目で分かるように）
+  useEffect(() => {
+    let cancelled = false;
+    const generate = async () => {
+      if (document.fonts && document.fonts.ready) {
+        await document.fonts.ready.catch(() => {});
+      }
+      if (cancelled) return;
+      const map: Record<string, string> = {};
+      for (const tpl of TEMPLATES) {
+        try {
+          map[tpl.id] = renderThumbnailDataUrl(tpl.buildProject(), {});
+        } catch {
+          // ignore
+        }
+      }
+      if (!cancelled) setTemplateThumbs(map);
+    };
+    generate();
+    return () => {
+      cancelled = true;
+    };
+  }, []);
 
   const refreshList = async () => {
     try {
@@ -185,14 +211,16 @@ export const HomeView: React.FC<HomeViewProps> = ({ onOpenProject }) => {
             )}
             <button
               onClick={() => fileInputRef.current?.click()}
-              className="inline-flex items-center gap-1.5 rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm font-bold text-slate-700 hover:bg-slate-50"
+              aria-label="保存ファイル（.srguild.json）を読み込む"
+              title="保存ファイル（.srguild.json）を読み込む"
+              className="inline-flex shrink-0 items-center gap-1.5 whitespace-nowrap rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm font-bold text-slate-700 hover:bg-slate-50"
             >
               <FileUp className="h-4 w-4 text-blue-600" />
               <span className="hidden sm:inline">ファイル読込</span>
             </button>
             <button
               onClick={() => setShowGuide(true)}
-              className="inline-flex items-center gap-1.5 rounded-lg bg-slate-100 px-3 py-2 text-sm font-bold text-slate-700 hover:bg-slate-200"
+              className="inline-flex shrink-0 items-center gap-1.5 whitespace-nowrap rounded-lg bg-slate-100 px-3 py-2 text-sm font-bold text-slate-700 hover:bg-slate-200"
             >
               <HelpCircle className="h-4 w-4" />
               <span>使い方</span>
@@ -432,61 +460,90 @@ export const HomeView: React.FC<HomeViewProps> = ({ onOpenProject }) => {
           </div>
 
           <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
-            {filteredTemplates.map((tpl) => (
-              <div
-                key={tpl.id}
-                className="flex flex-col overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm transition hover:border-blue-400 hover:shadow-md"
-              >
+            {filteredTemplates.map((tpl) => {
+              const thumb = templateThumbs[tpl.id];
+              const cleanTags = tpl.tags.filter(
+                (tag) => !/^(16:9|4:5|9:16|1:1)(\s|$)/.test(tag)
+              );
+              return (
                 <div
-                  onClick={() => handleStartTemplate(tpl)}
-                  role="button"
-                  tabIndex={0}
-                  onKeyDown={(e) => {
-                    if (e.key === 'Enter' || e.key === ' ') {
-                      e.preventDefault();
-                      handleStartTemplate(tpl);
-                    }
-                  }}
-                  className={`relative flex h-36 cursor-pointer flex-col justify-between bg-gradient-to-br p-4 ${tpl.accentGradient}`}
+                  key={tpl.id}
+                  className="flex flex-col overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm transition hover:border-blue-400 hover:shadow-md"
                 >
-                  <div className="flex items-center justify-between">
-                    <span className="rounded-full bg-black/45 px-2.5 py-0.5 text-[11px] font-bold text-white backdrop-blur-sm">
+                  <div
+                    onClick={() => handleStartTemplate(tpl)}
+                    role="button"
+                    tabIndex={0}
+                    onKeyDown={(e) => {
+                      if (e.key === 'Enter' || e.key === ' ') {
+                        e.preventDefault();
+                        handleStartTemplate(tpl);
+                      }
+                    }}
+                    className={`relative flex h-44 cursor-pointer items-center justify-center overflow-hidden p-2.5 ${
+                      thumb ? 'bg-slate-900' : `bg-gradient-to-br ${tpl.accentGradient}`
+                    }`}
+                  >
+                    {thumb ? (
+                      <img
+                        src={thumb}
+                        alt={tpl.name}
+                        className="max-h-full max-w-full rounded object-contain shadow-md"
+                      />
+                    ) : (
+                      <div className="rounded-lg bg-black/45 px-3 py-1.5 text-sm font-extrabold text-white">
+                        {tpl.name}
+                      </div>
+                    )}
+                    <span className="absolute left-2.5 top-2.5 rounded-full bg-slate-950/80 px-2.5 py-0.5 text-[11px] font-bold text-white backdrop-blur-xs">
                       {ASPECT_CONFIG[tpl.aspectRatio].shortLabel}
                     </span>
-                    <div className="flex gap-1">
-                      {tpl.tags.slice(0, 2).map((tag) => (
+                    <div className="absolute right-2.5 top-2.5 flex gap-1">
+                      {cleanTags.slice(0, 2).map((tag) => (
                         <span
                           key={tag}
-                          className="rounded-md bg-white/85 px-2 py-0.5 text-[10px] font-bold text-slate-800"
+                          className="rounded-md bg-white/95 px-2 py-0.5 text-[10px] font-extrabold text-slate-800 shadow-xs"
                         >
                           {tag}
                         </span>
                       ))}
                     </div>
                   </div>
-                  <div className="rounded-lg bg-black/35 px-3 py-1.5 text-sm font-extrabold text-white backdrop-blur-sm">
-                    {tpl.name}
+
+                  <div className="flex flex-1 flex-col justify-between p-4">
+                    <div>
+                      <h3
+                        onClick={() => handleStartTemplate(tpl)}
+                        className="cursor-pointer text-sm font-extrabold text-slate-900 hover:text-blue-600"
+                      >
+                        {tpl.name}
+                      </h3>
+                      <p className="mt-1 text-xs leading-relaxed text-slate-600">
+                        {tpl.description}
+                      </p>
+                    </div>
+                    <button
+                      onClick={() => handleStartTemplate(tpl)}
+                      className="mt-3.5 w-full rounded-xl bg-slate-900 px-4 py-2.5 text-sm font-bold text-white transition hover:bg-blue-600"
+                    >
+                      このテンプレートで作る
+                    </button>
                   </div>
                 </div>
-
-                <div className="flex flex-1 flex-col justify-between p-4">
-                  <p className="text-xs leading-relaxed text-slate-600">{tpl.description}</p>
-                  <button
-                    onClick={() => handleStartTemplate(tpl)}
-                    className="mt-4 w-full rounded-xl bg-slate-900 px-4 py-2.5 text-sm font-bold text-white transition hover:bg-blue-600"
-                  >
-                    このテンプレートで作る
-                  </button>
-                </div>
-              </div>
-            ))}
+              );
+            })}
           </div>
         </section>
       </main>
 
       {/* 使い方モーダル */}
       {showGuide && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/50 p-4 backdrop-blur-xs">
+        <div
+          role="dialog"
+          aria-modal="true"
+          aria-label="かんたん3ステップの使い方"
+          className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/50 p-4 backdrop-blur-xs"
+        >
           <div className="w-full max-w-lg rounded-2xl bg-white p-6 shadow-xl">
             <div className="flex items-center justify-between border-b border-slate-200 pb-3">
               <h3 className="text-lg font-extrabold text-slate-900">かんたん3ステップの使い方</h3>

@@ -59,7 +59,11 @@ type DragMode =
       moved: boolean;
     };
 
-export const CanvasStage: React.FC = () => {
+interface CanvasStageProps {
+  compactTop?: boolean;
+}
+
+export const CanvasStage: React.FC<CanvasStageProps> = ({ compactTop = false }) => {
   const {
     project,
     assets,
@@ -91,11 +95,24 @@ export const CanvasStage: React.FC = () => {
   const [isDragOverFile, setIsDragOverFile] = useState(false);
   const [fontTick, setFontTick] = useState(0);
 
-  // フォント読み込み完了時に再描画
+  // フォント読み込み完了＆選択フォント変更時に確実にCanvasを再描画
+  const usedFontKey = useMemo(() => {
+    if (!project) return '';
+    return project.elements
+      .map((e) => ('fontFamily' in e ? e.fontFamily : ''))
+      .filter(Boolean)
+      .sort()
+      .join('|');
+  }, [project]);
+
   useEffect(() => {
     if (!document.fonts) return;
     let active = true;
-    document.fonts.ready.then(() => {
+    const families = usedFontKey.split('|').filter(Boolean);
+    Promise.all([
+      document.fonts.ready,
+      ...families.map((fam) => document.fonts.load(`700 32px "${fam}"`).catch(() => [])),
+    ]).then(() => {
       if (active) setFontTick((t) => t + 1);
     });
     const handler = () => setFontTick((t) => t + 1);
@@ -104,7 +121,7 @@ export const CanvasStage: React.FC = () => {
       active = false;
       document.fonts.removeEventListener?.('loadingdone', handler);
     };
-  }, []);
+  }, [usedFontKey]);
 
   // アセット画像を HTMLImageElement へ読み込み
   useEffect(() => {
@@ -136,17 +153,19 @@ export const CanvasStage: React.FC = () => {
     };
   }, [assets]);
 
-  // 初回フィット表示（スマホ390px幅でも左右はみ出しゼロに収める）
+  // 初回フィット表示（PCでは広々と見やすく、スマホのドロワー展開時は上半分へぴったり収める）
   const fitToViewport = useCallback(() => {
     if (!containerRef.current || !project) return;
     const rect = containerRef.current.getBoundingClientRect();
-    const padX = rect.width < 520 ? 28 : 64;
-    const padY = rect.height < 600 ? 72 : 96;
-    const availW = Math.max(160, rect.width - padX);
-    const availH = Math.max(140, rect.height - padY);
+    const isNarrow = rect.width < 520;
+    const padX = isNarrow ? 24 : 36;
+    const effectiveH = compactTop && rect.width < 1024 ? rect.height * 0.44 : rect.height;
+    const padY = isNarrow ? 58 : 84;
+    const availW = Math.max(150, rect.width - padX);
+    const availH = Math.max(110, effectiveH - padY);
     const nextZoom = Math.min(availW / project.width, availH / project.height, 1);
-    setZoom(Math.max(0.1, Number(nextZoom.toFixed(3))));
-  }, [project?.width, project?.height, setZoom]);
+    setZoom(Math.max(0.08, Number(nextZoom.toFixed(3))));
+  }, [project?.width, project?.height, compactTop, setZoom]);
 
   useEffect(() => {
     fitToViewport();
@@ -497,6 +516,7 @@ export const CanvasStage: React.FC = () => {
 
   const displayW = Math.round(project.width * zoom);
   const displayH = Math.round(project.height * zoom);
+  const toolbarInsideTop = selectedElement ? selectedElement.y * zoom < 52 : false;
 
   return (
     <div
@@ -507,7 +527,9 @@ export const CanvasStage: React.FC = () => {
       }}
       onDragLeave={() => setIsDragOverFile(false)}
       onDrop={handleDropFile}
-      className="relative flex flex-1 flex-col items-center justify-center overflow-auto bg-[#DDE4EE] p-4 select-none"
+      className={`relative flex flex-1 flex-col items-center overflow-auto bg-[#DDE4EE] p-3 select-none sm:p-4 ${
+        compactTop ? 'justify-start pt-2 lg:justify-center' : 'justify-center'
+      }`}
     >
       {/* 上部ミニ操作バー（ズーム・スナップ切替） */}
       <div className="mb-3 flex flex-wrap items-center justify-center gap-2 rounded-full border border-slate-300/80 bg-white/95 px-3 py-1.5 text-xs font-bold text-slate-700 shadow-xs backdrop-blur">
@@ -600,10 +622,12 @@ export const CanvasStage: React.FC = () => {
               }`}
             />
 
-            {/* フローティング クイック操作バー */}
+            {/* フローティング クイック操作バー（上端付近ではズームバーと重ならないよう内側上部へ自動切替） */}
             <div
               onPointerDown={(e) => e.stopPropagation()}
-              className="pointer-events-auto absolute -top-11 left-1/2 z-30 flex -translate-x-1/2 items-center gap-1 whitespace-nowrap rounded-full border border-slate-200 bg-white px-2 py-1 text-[11px] font-bold text-slate-700 shadow-lg"
+              className={`pointer-events-auto absolute left-1/2 z-30 flex -translate-x-1/2 items-center gap-1 whitespace-nowrap rounded-full border border-slate-200 bg-white px-2 py-1 text-[11px] font-bold text-slate-700 shadow-lg ${
+                toolbarInsideTop ? 'top-2' : '-top-11'
+              }`}
             >
               {selectedElement.type === 'image' && (
                 <button
@@ -718,9 +742,12 @@ export const CanvasStage: React.FC = () => {
         )}
       </div>
 
-      {/* 下部ワンポイント操作ヒント */}
-      <p className="mt-3 text-center text-[11px] font-medium text-slate-600">
-        💡 ドラッグで自由移動・ハンドルで大きさ＆回転・文字ダブルクリックで直接入力・スクショをそのままドロップもOK
+      {/* 下部ワンポイント操作ヒント（回転ハンドルと重ならないよう余白を確保） */}
+      <p className="mt-10 hidden text-center text-[11px] font-medium text-slate-600 sm:block">
+        💡 ドラッグで自由移動・四隅で大きさ変更・下の丸で回転・文字ダブルクリックで直接入力・スクショをそのままドロップもOK
+      </p>
+      <p className="mt-6 text-center text-[11px] font-medium text-slate-600 sm:hidden">
+        💡 タップで選択・指ドラッグで移動・下のメニューから写真や文字を編集できます
       </p>
 
       <input

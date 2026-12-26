@@ -15,6 +15,7 @@ import {
   ImageElement,
   ImageFrameStyle,
   InfoCardElement,
+  PhotoFilterPreset,
   ShapeElement,
   TextElement,
 } from '../types/editor';
@@ -30,9 +31,13 @@ import { LeftTabId } from './LeftToolRail';
 
 interface RightInspectorProps {
   onJumpLeftTab: (tab: LeftTabId) => void;
+  fullWidth?: boolean;
 }
 
-export const RightInspector: React.FC<RightInspectorProps> = ({ onJumpLeftTab }) => {
+export const RightInspector: React.FC<RightInspectorProps> = ({
+  onJumpLeftTab,
+  fullWidth = false,
+}) => {
   const { project, selectedId, updateElement, registerAsset } = useEditorStore();
   const [fontCategory, setFontCategory] = useState<'all' | FontCategory>('all');
   const [showAdvancedText, setShowAdvancedText] = useState(false);
@@ -43,7 +48,11 @@ export const RightInspector: React.FC<RightInspectorProps> = ({ onJumpLeftTab })
 
   if (!el) {
     return (
-      <aside className="flex h-full w-[290px] shrink-0 flex-col justify-between border-l border-slate-200 bg-white p-4 lg:w-[320px]">
+      <aside
+        className={`flex h-full shrink-0 flex-col justify-between bg-white p-4 ${
+          fullWidth ? 'w-full' : 'w-[290px] border-l border-slate-200 lg:w-[320px]'
+        }`}
+      >
         <div className="space-y-4">
           <div className="rounded-2xl border border-slate-200 bg-slate-50 p-4">
             <h3 className="text-sm font-extrabold text-slate-900">選び方・編集のコツ</h3>
@@ -96,7 +105,11 @@ export const RightInspector: React.FC<RightInspectorProps> = ({ onJumpLeftTab })
   };
 
   return (
-    <aside className="h-full w-[290px] shrink-0 overflow-y-auto border-l border-slate-200 bg-white p-4 lg:w-[320px]">
+    <aside
+      className={`h-full shrink-0 overflow-y-auto bg-white p-4 ${
+        fullWidth ? 'w-full' : 'w-[290px] border-l border-slate-200 lg:w-[320px]'
+      }`}
+    >
       <input
         ref={photoInputRef}
         type="file"
@@ -356,15 +369,17 @@ const TextInspector: React.FC<{
             <div className="grid grid-cols-3 gap-0.5 rounded-lg bg-slate-100 p-0.5">
               {(
                 [
-                  { id: 'left', icon: <AlignLeft className="h-3.5 w-3.5" /> },
-                  { id: 'center', icon: <AlignCenter className="h-3.5 w-3.5" /> },
-                  { id: 'right', icon: <AlignRight className="h-3.5 w-3.5" /> },
+                  { id: 'left', label: '左揃え', icon: <AlignLeft className="h-4 w-4" /> },
+                  { id: 'center', label: '中央揃え', icon: <AlignCenter className="h-4 w-4" /> },
+                  { id: 'right', label: '右揃え', icon: <AlignRight className="h-4 w-4" /> },
                 ] as const
               ).map((a) => (
                 <button
                   key={a.id}
                   onClick={() => onChange({ align: a.id }, true)}
-                  className={`flex items-center justify-center rounded-md py-1.5 ${
+                  aria-label={a.label}
+                  title={a.label}
+                  className={`flex h-9 items-center justify-center rounded-md ${
                     el.align === a.id ? 'bg-white text-blue-700 shadow-xs' : 'text-slate-600'
                   }`}
                 >
@@ -652,6 +667,36 @@ const ImageInspector: React.FC<{
           />
         </div>
       )}
+    </div>
+
+    {/* ワンクリック写真フィルター */}
+    <div className="space-y-2 border-t border-slate-200 pt-3">
+      <p className="text-xs font-extrabold text-slate-800">ワンクリック写真フィルター（色味）</p>
+      <div className="grid grid-cols-3 gap-1.5">
+        {(
+          [
+            { id: 'none', label: 'オリジナル' },
+            { id: 'cinematic', label: 'シネマ' },
+            { id: 'pastel', label: 'ふんわり' },
+            { id: 'starlight', label: '星空クール' },
+            { id: 'warm', label: 'あったか' },
+            { id: 'vivid', label: '鮮やか' },
+            { id: 'mono', label: 'モノクロ' },
+          ] as { id: PhotoFilterPreset; label: string }[]
+        ).map((pf) => (
+          <button
+            key={pf.id}
+            onClick={() => onChange({ photoFilter: pf.id }, true)}
+            className={`rounded-lg border px-1.5 py-1.5 text-[11px] font-bold transition ${
+              (el.photoFilter ?? 'none') === pf.id
+                ? 'border-blue-600 bg-blue-50 text-blue-700'
+                : 'border-slate-200 bg-white text-slate-700 hover:bg-slate-50'
+            }`}
+          >
+            {pf.label}
+          </button>
+        ))}
+      </div>
     </div>
 
     {/* 枠内トリミング */}

@@ -257,6 +257,25 @@ function drawImageElement(
   ctx.restore();
 }
 
+function getPhotoFilterCss(preset: ImageElement['photoFilter']): string {
+  switch (preset) {
+    case 'cinematic':
+      return 'contrast(112%) saturate(90%) sepia(14%)';
+    case 'pastel':
+      return 'brightness(108%) contrast(92%) saturate(112%)';
+    case 'starlight':
+      return 'contrast(108%) saturate(118%) hue-rotate(12deg)';
+    case 'warm':
+      return 'brightness(104%) saturate(118%) sepia(24%)';
+    case 'vivid':
+      return 'contrast(110%) saturate(138%)';
+    case 'mono':
+      return 'grayscale(100%) contrast(112%)';
+    default:
+      return '';
+  }
+}
+
 function drawImageOrPlaceholder(
   ctx: CanvasRenderingContext2D,
   img: HTMLImageElement | undefined,
@@ -270,6 +289,8 @@ function drawImageOrPlaceholder(
   if (img && img.complete && img.naturalWidth > 0) {
     ctx.save();
     const filters: string[] = [];
+    const presetCss = getPhotoFilterCss(el.photoFilter);
+    if (presetCss) filters.push(presetCss);
     if (el.brightness !== 100) filters.push(`brightness(${el.brightness}%)`);
     if (el.contrast !== 100) filters.push(`contrast(${el.contrast}%)`);
     if (el.blur > 0) filters.push(`blur(${el.blur}px)`);
@@ -297,22 +318,26 @@ function drawImageOrPlaceholder(
   }
 
   if (!isExport) {
-    ctx.strokeStyle = 'rgba(148, 163, 184, 0.55)';
+    ctx.strokeStyle = 'rgba(148, 163, 184, 0.45)';
     ctx.lineWidth = 3;
     ctx.setLineDash([12, 10]);
     ctx.strokeRect(x + 18, y + 18, Math.max(10, w - 36), Math.max(10, h - 36));
     ctx.setLineDash([]);
 
     const label = el.placeholderLabel || 'クリックしてスクショを追加';
-    const fontSize = Math.max(20, Math.min(34, Math.round(w * 0.036)));
+    const isFullLandscape = w >= 1600 && h >= 900;
+    const centerX = isFullLandscape ? x + w * 0.27 : x + w / 2;
+    const centerY = isFullLandscape ? y + h * 0.48 : y + h / 2;
+    const maxTextW = isFullLandscape ? w * 0.44 : w - 60;
+    const fontSize = Math.max(20, Math.min(32, Math.round(w * 0.032)));
     ctx.fillStyle = '#e2e8f0';
     ctx.font = `700 ${fontSize}px "Zen Kaku Gothic New", sans-serif`;
     ctx.textAlign = 'center';
     ctx.textBaseline = 'middle';
-    ctx.fillText('📷 スクリーンショット未設定', x + w / 2, y + h / 2 - fontSize * 0.7);
+    ctx.fillText('📷 スクリーンショット未設定', centerX, centerY - fontSize * 0.7, maxTextW);
     ctx.fillStyle = '#93c5fd';
     ctx.font = `500 ${Math.round(fontSize * 0.78)}px "Zen Kaku Gothic New", sans-serif`;
-    ctx.fillText(label, x + w / 2, y + h / 2 + fontSize * 0.65, w - 60);
+    ctx.fillText(label, centerX, centerY + fontSize * 0.65, maxTextW);
   }
 }
 
@@ -1127,6 +1152,28 @@ function drawShapeElement(ctx: CanvasRenderingContext2D, el: ShapeElement) {
     ctx.lineTo(width, height);
     ctx.lineTo(width, height - len);
     ctx.stroke();
+  } else if (el.shapeKind === 'privacy-blur') {
+    // スタレゾSS用：UID・キャラ名隠しモザイク／すりガラスバー
+    drawRoundedRectPath(ctx, 0, 0, width, height, el.borderRadius || 10);
+    ctx.save();
+    ctx.clip();
+    const cell = Math.max(10, Math.min(20, Math.round(Math.min(width, height) * 0.32)));
+    const cols = Math.ceil(width / cell);
+    const rows = Math.ceil(height / cell);
+    for (let r = 0; r < rows; r++) {
+      for (let c = 0; c < cols; c++) {
+        const shade = ((r * 7 + c * 13) % 5) * 0.08 + 0.52;
+        ctx.fillStyle = hexToRgba(el.fillColor || '#cbd5e1', Math.min(0.95, shade * (el.fillOpacity || 0.92)));
+        ctx.fillRect(c * cell, r * cell, cell + 0.5, cell + 0.5);
+      }
+    }
+    ctx.restore();
+    if (el.strokeWidth > 0) {
+      drawRoundedRectPath(ctx, 0, 0, width, height, el.borderRadius || 10);
+      ctx.lineWidth = el.strokeWidth;
+      ctx.strokeStyle = hexToRgba(el.strokeColor || '#ffffff', 0.75);
+      ctx.stroke();
+    }
   }
 
   ctx.restore();
@@ -1319,6 +1366,8 @@ export function hitTestElement(
   px: number,
   py: number
 ): CanvasElement | null {
+  let fallbackHollowHit: CanvasElement | null = null;
+
   for (let i = elements.length - 1; i >= 0; i--) {
     const el = elements[i];
     if (!el.visible) continue;
@@ -1329,9 +1378,24 @@ export function hitTestElement(
     const dy = py - cy;
     const localX = dx * Math.cos(rad) - dy * Math.sin(rad) + el.width / 2;
     const localY = dx * Math.sin(rad) + dy * Math.cos(rad) + el.height / 2;
-    if (localX >= 0 && localX <= el.width && localY >= 0 && localY <= el.height) {
-      return el;
+
+    if (localX < 0 || localX > el.width || localY < 0 || localY > el.height) continue;
+
+    // 中空の装飾枠（corner-frame や 塗り透明の rect）は枠線付近だけ当たり判定にして、内側の文字・スクショ選択を邪魔しない
+    if (el.type === 'shape' && (el.shapeKind === 'corner-frame' || (el.shapeKind === 'rect' && el.fillOpacity <= 0.02))) {
+      const edgeBand = 24;
+      const nearBorder =
+        localX <= edgeBand ||
+        localX >= el.width - edgeBand ||
+        localY <= edgeBand ||
+        localY >= el.height - edgeBand;
+      if (nearBorder && !fallbackHollowHit) {
+        fallbackHollowHit = el;
+      }
+      continue;
     }
+
+    return el;
   }
-  return null;
+  return fallbackHollowHit;
 }

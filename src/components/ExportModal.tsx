@@ -82,7 +82,12 @@ export const ExportModal: React.FC<ExportModalProps> = ({ onClose }) => {
   };
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/55 p-3 backdrop-blur-xs sm:p-6">
+    <div
+      role="dialog"
+      aria-modal="true"
+      aria-label="完成画像の保存・投稿準備"
+      className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/55 p-3 backdrop-blur-xs sm:p-6"
+    >
       <div className="flex max-h-[92vh] w-full max-w-3xl flex-col overflow-hidden rounded-2xl bg-white shadow-2xl">
         {/* ヘッダー */}
         <div className="flex items-center justify-between border-b border-slate-200 px-5 py-3.5">
