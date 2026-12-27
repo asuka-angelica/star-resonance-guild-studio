@@ -87,6 +87,7 @@ test.describe('新機能検証：募集要項8種デザイン＆SS集会・撮�
     await expect(postBox).toHaveValue(/イベントSSの生成AI利用・AI学習禁止/);
     await expect(postBox).toHaveValue(/#スタレゾSS部/);
     await expect(postBox).toHaveValue(/#スタレゾ撮影会/);
+    await expect(postBox).toHaveValue(/#レゾぱれ/);
 
     expect(errors).toEqual([]);
   });

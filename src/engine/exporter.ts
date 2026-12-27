@@ -91,7 +91,7 @@ export function generateXPostText(info: GuildInfo): string {
   lines.push('');
   lines.push(`詳細は画像をご覧ください！加入希望・質問は ${info.contact || 'リプ・DM'} までお気軽にどうぞ🙌`);
   lines.push('');
-  lines.push('#スタレゾ #スタレゾギルド募集 #ブループロトコルスターレゾナンス #BPSR');
+  lines.push('#スタレゾ #スタレゾギルド募集 #ブループロトコルスターレゾナンス #BPSR #レゾぱれ');
   return lines.join('\n');
 }
 
@@ -125,7 +125,7 @@ export function generateSsEventXPostText(info: SsEventInfo): string {
   }
   lines.push('');
   const extraTags = info.hashtag ? `${info.hashtag} ` : '';
-  lines.push(`${extraTags}#スタレゾ #スターレゾナンス #スタレゾSS部 #スタレゾ撮影会 #BPSR`.trim());
+  lines.push(`${extraTags}#スタレゾ #スターレゾナンス #スタレゾSS部 #スタレゾ撮影会 #BPSR #レゾぱれ`.trim());
   return lines.join('\n');
 }
 
@@ -143,7 +143,7 @@ export function generateNewYearXPostText(info: NewYearInfo): string {
     lines.push('');
   }
   const tags =
-    info.hashtag?.trim() || '#スタレゾ #スターレゾナンス #スタレゾSS部 #年賀状 #BPSR';
-  lines.push(tags);
+    info.hashtag?.trim() || '#スタレゾ #スターレゾナンス #スタレゾSS部 #年賀状 #BPSR #レゾぱれ';
+  lines.push(tags.includes('#レゾぱれ') ? tags : `${tags} #レゾぱれ`);
   return lines.join('\n');
 }

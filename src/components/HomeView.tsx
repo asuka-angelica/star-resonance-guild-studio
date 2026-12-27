@@ -234,11 +234,16 @@ export const HomeView: React.FC<HomeViewProps> = ({ onOpenProject }) => {
               <Sparkles className="h-5 w-5" />
             </div>
             <div>
-              <h1 className="text-lg font-extrabold tracking-tight text-slate-900 sm:text-xl">
-                スタレゾ ギルドスタジオ
-              </h1>
+              <div className="flex items-center gap-2">
+                <h1 className="text-lg font-extrabold tracking-tight text-slate-900 sm:text-xl">
+                  レゾぱれ
+                </h1>
+                <span className="rounded-full bg-sky-100 px-2 py-0.5 text-[11px] font-extrabold text-sky-700">
+                  #レゾぱれ
+                </span>
+              </div>
               <p className="text-xs text-slate-500">
-                BLUE PROTOCOL: STAR RESONANCE 宣伝ポスター・メンバー募集画像メーカー
+                スタレゾ向け非公式SS加工・ギルド募集＆イベントカードメーカー
               </p>
             </div>
           </div>

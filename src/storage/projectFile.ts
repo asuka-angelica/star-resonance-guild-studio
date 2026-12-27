@@ -40,7 +40,7 @@ export async function importProjectFile(
   }
 
   if (parsed.format !== 'star-resonance-guild-studio' || !parsed.project) {
-    throw new Error('スタレゾ ギルドスタジオのプロジェクトファイルではありません');
+    throw new Error('レゾぱれのプロジェクトファイルではありません');
   }
 
   const now = Date.now();

@@ -115,7 +115,7 @@ export const DEFAULT_NEW_YEAR_INFO: NewYearInfo = {
   message: '旧年中は大変お世話になりました\n本年もレグナスでよろしくお願いいたします',
   sender: 'レグナス星詠み団 / プレイヤー名',
   stamp: '賀正',
-  hashtag: '#スタレゾ #スターレゾナンス #スタレゾSS部 #年賀状',
+  hashtag: '#スタレゾ #スターレゾナンス #スタレゾSS部 #年賀状 #レゾぱれ',
 };
 
 export type ProjectPurpose = 'guild' | 'ss-event' | 'new-year';

@@ -1,8 +1,8 @@
 {
   "name": "star-resonance-guild-studio",
   "private": true,
-  "version": "1.5.1",
-  "description": "ブループロトコル：スターレゾナンス（スタレゾ）向け ギルド宣伝ポスター・メンバー募集画像作成Webアプリ",
+  "version": "1.6.0",
+  "description": "レゾぱれ（#レゾぱれ）｜スタレゾ向け非公式SS加工・ギルド募集・SS集会・年賀状カードメーカー",
   "type": "module",
   "scripts": {
     "dev": "vite",
