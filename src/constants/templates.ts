@@ -185,7 +185,7 @@ export const TEMPLATES: TemplateDefinition[] = [
           },
           createBaseText({
             label: '英字サブタイトル',
-            text: 'BLUE PROTOCOL: STAR RESONANCE  —  GUILD RECRUIT',
+            text: 'GUILD RECRUITMENT  —  JOIN OUR ADVENTURE',
             x: 160,
             y: 86,
             width: 1600,
@@ -966,7 +966,7 @@ export const TEMPLATES: TemplateDefinition[] = [
         elements: [
           createBaseText({
             label: 'トップ英字',
-            text: 'STAR RESONANCE  GUILD MEMBER WANTED',
+            text: 'GUILD RECRUIT  —  MEMBER WANTED',
             x: 60,
             y: 34,
             width: 960,
@@ -2387,7 +2387,7 @@ export const TEMPLATES: TemplateDefinition[] = [
           }),
           createBaseText({
             label: '英字サブタイトル',
-            text: 'STAR RESONANCE  SS Gathering',
+            text: 'PHOTO SESSION  —  SS Gathering',
             x: 90,
             y: 1748,
             width: 900,
@@ -2634,7 +2634,7 @@ export const TEMPLATES: TemplateDefinition[] = [
           }),
           createBaseText({
             label: '英字サブタイトル',
-            text: 'STAR RESONANCE  SS Gathering',
+            text: 'PHOTO SESSION  —  SS Gathering',
             x: 90,
             y: 1748,
             width: 900,

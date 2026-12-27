@@ -49,3 +49,4 @@ npm run build
 
 *本ツールは非公式のファンメイドツールであり、ゲーム運営・権利元とは一切関係ありません。『ブループロトコル：スターレゾナンス（BLUE PROTOCOL: STAR RESONANCE）』に関する著作権・商標権その他一切の権利は各権利者に帰属します。*
 *スクリーンショットの加工・SNS投稿は、公式の利用規約・ガイドラインに沿って非営利の範囲でお楽しみください。*
+*ライセンス：[MIT License](LICENSE) ／ 利用OSSライセンス表記：[THIRD_PARTY_LICENSES.txt](THIRD_PARTY_LICENSES.txt)*
