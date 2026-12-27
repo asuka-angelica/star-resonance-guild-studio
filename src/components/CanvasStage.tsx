@@ -19,6 +19,7 @@ import {
   LoadedImageMap,
   renderProjectToCanvas,
 } from '../engine/canvasRenderer';
+import { clearTexturedGlyphCache } from '../engine/textLayout';
 import { computeSnappedPosition, SnapGuide } from '../engine/snapEngine';
 import { optimizeUploadedImageFile } from '../storage/projectDb';
 
@@ -96,11 +97,19 @@ export const CanvasStage: React.FC<CanvasStageProps> = ({ compactTop = false }) 
   const [isDragOverFile, setIsDragOverFile] = useState(false);
   const [fontTick, setFontTick] = useState(0);
 
-  // フォント読み込み完了＆選択フォント変更時に確実にCanvasを再描画
-  const usedFontKey = useMemo(() => {
+  // フォント読み込み完了＆文字変更時に日本語サブセットを含めて確実にロード＆キャッシュ更新
+  const usedFontRequests = useMemo(() => {
     if (!project) return '';
     return project.elements
-      .map((e) => ('fontFamily' in e ? e.fontFamily : ''))
+      .map((e) => {
+        if (e.type === 'text') {
+          const sample = (e.text || 'あA').replace(/\s+/g, '').slice(0, 32) || 'A';
+          return `${e.fontFamily}::${e.fontWeight}::${sample}`;
+        }
+        if (e.type === 'badge') return `${e.fontFamily}::700::${e.text || 'A'}`;
+        if (e.type === 'infocard') return `${e.fontFamily}::700::募集要項あA`;
+        return '';
+      })
       .filter(Boolean)
       .sort()
       .join('|');
@@ -109,20 +118,29 @@ export const CanvasStage: React.FC<CanvasStageProps> = ({ compactTop = false }) 
   useEffect(() => {
     if (!document.fonts) return;
     let active = true;
-    const families = usedFontKey.split('|').filter(Boolean);
+    const reqs = usedFontRequests.split('|').filter(Boolean);
     Promise.all([
       document.fonts.ready,
-      ...families.map((fam) => document.fonts.load(`700 32px "${fam}"`).catch(() => [])),
+      ...reqs.map((item) => {
+        const [fam, weight, sample] = item.split('::');
+        return document.fonts.load(`${weight || 700} 48px "${fam}"`, sample || 'あA').catch(() => []);
+      }),
     ]).then(() => {
-      if (active) setFontTick((t) => t + 1);
+      if (active) {
+        clearTexturedGlyphCache();
+        setFontTick((t) => t + 1);
+      }
     });
-    const handler = () => setFontTick((t) => t + 1);
+    const handler = () => {
+      clearTexturedGlyphCache();
+      setFontTick((t) => t + 1);
+    };
     document.fonts.addEventListener?.('loadingdone', handler);
     return () => {
       active = false;
       document.fonts.removeEventListener?.('loadingdone', handler);
     };
-  }, [usedFontKey]);
+  }, [usedFontRequests]);
 
   // アセット画像を HTMLImageElement へ読み込み
   useEffect(() => {

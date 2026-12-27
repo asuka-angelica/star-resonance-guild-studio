@@ -362,12 +362,42 @@ function drawGlyphs(
 
 /**
  * 質感テクスチャ描画の軽量LRUキャッシュ（ドラッグ移動・回転時の毎フレーム再生成をゼロにして60fps維持）
+ * ※Webフォント読み込み完了前のフォールバック書体をキャッシュし続けないよう、
+ *   document.fonts の読み込み状態チェック＋loadingdone時の自動破棄＋書出時バイパスを徹底
  */
 const MAX_TEX_CACHE = 24;
 const texturedGlyphCache = new Map<string, HTMLCanvasElement>();
+let fontCacheGeneration = 0;
+
+export function clearTexturedGlyphCache() {
+  texturedGlyphCache.clear();
+  fontCacheGeneration += 1;
+}
+
+if (typeof document !== 'undefined' && document.fonts) {
+  document.fonts.addEventListener?.('loadingdone', () => {
+    clearTexturedGlyphCache();
+  });
+  document.fonts.ready
+    .then(() => {
+      clearTexturedGlyphCache();
+    })
+    .catch(() => {});
+}
+
+function isWebFontLoadedForText(el: TextElement): boolean {
+  if (typeof document === 'undefined' || !document.fonts || !document.fonts.check) return true;
+  try {
+    const sample = (el.text || 'あA').replace(/\s+/g, '').slice(0, 24) || 'A';
+    return document.fonts.check(`${el.fontWeight} ${el.fontSize}px "${el.fontFamily}"`, sample);
+  } catch {
+    return true;
+  }
+}
 
 function buildTexturedGlyphCacheKey(el: TextElement, texture: TextTextureType): string {
   return [
+    fontCacheGeneration,
     texture,
     el.text,
     el.fontFamily,
@@ -394,8 +424,14 @@ function getCachedTexturedGlyphCanvas(
   el: TextElement,
   layout: ComputedLayout,
   baseFill: string | CanvasGradient,
-  texture: TextTextureType
+  texture: TextTextureType,
+  bypassCache = false
 ): HTMLCanvasElement | null {
+  const fontLoaded = isWebFontLoadedForText(el);
+  if (bypassCache || !fontLoaded) {
+    return renderTexturedGlyphCanvas(el, layout, baseFill, texture);
+  }
+
   const key = buildTexturedGlyphCacheKey(el, texture);
   const hit = texturedGlyphCache.get(key);
   if (hit) {
@@ -773,7 +809,11 @@ function renderTexturedGlyphCanvas(
   return mainOff;
 }
 
-export function drawTextElement(ctx: CanvasRenderingContext2D, el: TextElement) {
+export function drawTextElement(
+  ctx: CanvasRenderingContext2D,
+  el: TextElement,
+  options?: { bypassCache?: boolean }
+) {
   const { width, height } = el;
 
   // 背景プレート描画
@@ -856,7 +896,13 @@ export function drawTextElement(ctx: CanvasRenderingContext2D, el: TextElement) 
   // 4. 文字塗り（通常塗り OR 独自プロシージャル質感＋内側ベベル）
   const texture = el.textTexture ?? 'none';
   if (texture !== 'none') {
-    const texCanvas = getCachedTexturedGlyphCanvas(el, layout, fillStyle, texture);
+    const texCanvas = getCachedTexturedGlyphCanvas(
+      el,
+      layout,
+      fillStyle,
+      texture,
+      options?.bypassCache ?? false
+    );
     if (texCanvas) {
       ctx.drawImage(texCanvas, -16, -16);
     }

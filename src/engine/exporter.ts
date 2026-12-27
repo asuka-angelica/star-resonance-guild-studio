@@ -1,5 +1,6 @@
 import { AssetMap, GuildInfo, NewYearInfo, Project, SsEventInfo } from '../types/editor';
 import { LoadedImageMap, renderProjectToCanvas } from './canvasRenderer';
+import { clearTexturedGlyphCache } from './textLayout';
 
 export async function loadImagesFromAssets(assets: AssetMap): Promise<LoadedImageMap> {
   const entries = Object.entries(assets);
@@ -27,8 +28,28 @@ export async function renderExportDataUrl(
   format: 'png' | 'jpeg',
   quality = 0.94
 ): Promise<string> {
-  if (document.fonts && document.fonts.ready) {
-    await document.fonts.ready;
+  if (document.fonts) {
+    const fontLoadTasks: Promise<unknown>[] = [];
+    for (const el of project.elements) {
+      if (el.type === 'text' && el.fontFamily) {
+        const sample = (el.text || 'あA').replace(/\s+/g, '') || 'A';
+        fontLoadTasks.push(
+          document.fonts
+            .load(`${el.fontWeight} ${el.fontSize}px "${el.fontFamily}"`, sample)
+            .catch(() => [])
+        );
+      } else if (el.type === 'badge' && el.fontFamily) {
+        fontLoadTasks.push(
+          document.fonts.load(`700 ${el.fontSize}px "${el.fontFamily}"`, el.text || 'A').catch(() => [])
+        );
+      } else if (el.type === 'infocard' && el.fontFamily) {
+        fontLoadTasks.push(
+          document.fonts.load(`700 ${el.fontSize}px "${el.fontFamily}"`, '募集要項あA').catch(() => [])
+        );
+      }
+    }
+    await Promise.all([document.fonts.ready, ...fontLoadTasks]);
+    clearTexturedGlyphCache();
   }
   const images = await loadImagesFromAssets(assets);
   const canvas = document.createElement('canvas');

@@ -1811,7 +1811,7 @@ export function renderProjectToCanvas(
     if (el.type === 'image') {
       drawImageElement(ctx, el, images, isExport);
     } else if (el.type === 'text') {
-      drawTextElement(ctx, el);
+      drawTextElement(ctx, el, { bypassCache: isExport });
     } else if (el.type === 'infocard') {
       drawInfoCardElement(ctx, el, project.guildInfo, project.ssEventInfo ?? DEFAULT_SS_EVENT_INFO);
     } else if (el.type === 'badge') {
