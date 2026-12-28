@@ -50,7 +50,7 @@ export const HomeView: React.FC<HomeViewProps> = ({ onOpenProject }) => {
   const [savedReady, setSavedReady] = useState(false);
   const [myGuildPreset, setMyGuildPreset] = useState<GuildInfo | null>(null);
   const [filter, setFilter] = useState<
-    'all' | 'poster' | 'recruit' | 'ss-event' | 'new-year' | 'free'
+    'all' | 'poster' | 'recruit' | 'ss-event' | 'new-year' | 'free' | 'collection'
   >('all');
   const [showGuide, setShowGuide] = useState(false);
   const [toast, setToast] = useState<string | null>(null);
@@ -281,7 +281,9 @@ export const HomeView: React.FC<HomeViewProps> = ({ onOpenProject }) => {
     await handleImportFileObj(file);
   };
 
-  const filteredTemplates = TEMPLATES.filter((t) => filter === 'all' || t.category === filter);
+  const filteredTemplates = TEMPLATES.filter((t) =>
+    filter === 'collection' ? !!t.designTheme : filter === 'all' || t.category === filter
+  );
 
   const formatDate = (ts: number) => {
     const d = new Date(ts);
@@ -405,7 +407,7 @@ export const HomeView: React.FC<HomeViewProps> = ({ onOpenProject }) => {
                 </div>
                 <h3 className="text-lg font-extrabold text-slate-900">メンバー募集カード</h3>
                 <p className="mt-1.5 text-sm leading-relaxed text-slate-600">
-                  透過ガラス・かわいい・ポップ・和風・雑誌風など9種の要項デザインでギルドIDや活動内容を整理！
+                  透過ガラス・かわいい・ポップ・和風・雑誌風など14種の要項デザインでギルドIDや活動内容を整理！
                 </p>
               </div>
               <span className="mt-4 inline-flex items-center text-sm font-bold text-indigo-600 group-hover:translate-x-1 transition">
@@ -627,11 +629,12 @@ export const HomeView: React.FC<HomeViewProps> = ({ onOpenProject }) => {
               {(
                 [
                   { id: 'all', label: 'すべて' },
+                  { id: 'collection', label: '新作5テーマ' },
                   { id: 'poster', label: '宣伝ポスター' },
                   { id: 'recruit', label: 'メンバー募集' },
                   { id: 'ss-event', label: 'SS集会・撮影会' },
                   { id: 'new-year', label: '🎍 年賀状' },
-                  { id: 'free', label: '白紙' },
+                  { id: 'free', label: '自由加工・白紙' },
                 ] as const
               ).map((tab) => (
                 <button

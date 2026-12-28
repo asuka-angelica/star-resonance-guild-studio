@@ -298,14 +298,14 @@ const TextInspector: React.FC<{
         </label>
       </div>
 
-      {/* 文字内部の質感テクスチャ（9種）＆立体3D */}
+      {/* 文字内部の質感テクスチャ（21種）＆立体3D */}
       <div className="space-y-2 rounded-xl border border-indigo-100 bg-indigo-50/50 p-2.5">
         <div className="flex items-center justify-between">
           <span className="text-xs font-extrabold text-indigo-900">
             文字の質感テクスチャ＆立体3D
           </span>
           <span className="rounded bg-white/80 px-1.5 py-0.5 text-[10px] font-bold text-indigo-700">
-            9種類
+            21種類
           </span>
         </div>
         <div className="grid grid-cols-3 gap-1">
@@ -319,6 +319,18 @@ const TextInspector: React.FC<{
               { id: 'fire-ember', label: '🔥 紅蓮炎' },
               { id: 'hologram', label: '🌈 プリズム' },
               { id: 'watercolor', label: '🎨 水彩' },
+              { id: 'gummy', label: 'グミ' },
+              { id: 'whip', label: 'ホイップ' },
+              { id: 'ink', label: 'かすれインク' },
+              { id: 'brand', label: '焼き印' },
+              { id: 'chrome', label: '液体クローム' },
+              { id: 'aurora', label: 'オーロラメタル' },
+              { id: 'obsidian', label: '黒曜石' },
+              { id: 'ruby', label: 'ルビー' },
+              { id: 'silver-foil', label: '銀箔' },
+              { id: 'pencil', label: '色鉛筆' },
+              { id: 'stitch', label: '刺繍' },
+              { id: 'wood', label: '木目' },
               { id: 'metallic-bevel', label: '💎 立体ツヤ' },
             ] as { id: TextTextureType; label: string }[]
           ).map((tx) => (
@@ -398,7 +410,7 @@ const TextInspector: React.FC<{
         </div>
       </div>
 
-      {/* デザインフォント選択（24書体・検索＆カテゴリ絞り込み付きで迷わない） */}
+      {/* デザインフォント選択（39書体・検索＆カテゴリ絞り込み付きで迷わない） */}
       <div className="space-y-2 border-t border-slate-200 pt-3">
         <div className="flex items-center justify-between gap-2">
           <label className="text-xs font-extrabold text-slate-800">
@@ -858,9 +870,9 @@ const ImageInspector: React.FC<{
         )}
       </div>
 
-      {/* 写真のフレーム・切り抜き（8種コンパクトグリッド） */}
+      {/* 写真のフレーム・切り抜き（13種コンパクトグリッド） */}
       <div className="space-y-2 border-t border-slate-200 pt-3">
-        <p className="text-xs font-extrabold text-slate-800">写真のフレーム・切り抜き形（8種）</p>
+        <p className="text-xs font-extrabold text-slate-800">写真のフレーム・切り抜き形（13種）</p>
         <div className="grid grid-cols-4 gap-1">
           {(
             [
@@ -872,6 +884,11 @@ const ImageInspector: React.FC<{
               { id: 'circle', label: '丸型' },
               { id: 'arch', label: 'アーチ窓' },
               { id: 'film', label: 'フィルム' },
+              { id: 'sugar-heart', label: 'ハート' },
+              { id: 'torn-paper', label: '羊皮紙' },
+              { id: 'pixel-window', label: 'PCウィンドウ' },
+              { id: 'cathedral', label: '尖塔窓' },
+              { id: 'leaf-window', label: '木の葉' },
             ] as { id: ImageFrameStyle; label: string }[]
           ).map((f) => (
             <button
@@ -1107,7 +1124,7 @@ const InfoCardInspector: React.FC<{
   const mode = el.cardMode ?? 'guild';
   return (
     <div className="space-y-4">
-      <h3 className="text-sm font-extrabold text-slate-900">要項カードのデザイン（9種類・透過対応）</h3>
+      <h3 className="text-sm font-extrabold text-slate-900">要項カードのデザイン（14種類・透過対応）</h3>
 
       <button
         onClick={onJumpGuildForm}
@@ -1139,7 +1156,7 @@ const InfoCardInspector: React.FC<{
         </div>
       </div>
 
-      {/* 8種のデザインプリセットギャラリー */}
+      {/* 14種のデザインプリセットギャラリー */}
       <div>
         <p className="mb-1.5 text-xs font-extrabold text-slate-800">
           ワンクリック デザイン切替（かわいい〜和風・雑誌風まで）

@@ -2,8 +2,8 @@ import { expect, test } from '@playwright/test';
 
 const TARGET_URL = process.env.TEST_TARGET_URL!;
 
-test.describe('新機能検証：募集要項8種デザイン＆SS集会・撮影会機能', () => {
-  test('1. 8種類の個性派デザインをワンクリックで切り替え、キャンバスへ即時描画される', async ({
+test.describe('新機能検証：募集要項14種デザイン＆SS集会・撮影会機能', () => {
+  test('1. 14種類の個性派デザインをワンクリックで切り替え、キャンバスへ即時描画される', async ({
     page,
   }) => {
     const errors: string[] = [];
@@ -26,6 +26,11 @@ test.describe('新機能検証：募集要項8種デザイン＆SS集会・撮�
       'クリア・すりガラス',
       'サイバーHUD・面取り',
       '王道RPGステータス',
+      'ふわもこシュガー',
+      '冒険者ギルド掲示板',
+      'Y2Kデジタルポップ',
+      'ゴシックロマンス',
+      '木漏れ日と旅の記録',
     ];
 
     const hashes = new Set<string>();
@@ -36,8 +41,8 @@ test.describe('新機能検証：募集要項8種デザイン＆SS集会・撮�
       hashes.add(hash);
     }
 
-    // 9種すべて視覚的に異なるデザインとして描画されていること
-    expect(hashes.size).toBe(9);
+    // 14種すべて視覚的に異なるデザインとして描画されていること
+    expect(hashes.size).toBe(themes.length);
     // 1クリック透過切替（透明0%）が動作すること
     await page.getByRole('button', { name: '透明0%' }).first().click();
     await page.waitForTimeout(100);
@@ -246,7 +251,7 @@ test.describe('新機能検証：募集要項8種デザイン＆SS集会・撮�
     expect(errors).toEqual([]);
   });
 
-  test('6. v1.5改善：24種フォント検索＆絞り込み・13種写真フィルタ＆8種枠・9種文字質感＆アーチ文字・10種環境エフェクト', async ({
+  test('6. v1.5改善：39種フォント検索＆絞り込み・28種写真フィルタ＆13種枠・21種文字質感＆アーチ文字・10種環境エフェクト', async ({
     page,
   }) => {
     const errors: string[] = [];
@@ -258,8 +263,8 @@ test.describe('新機能検証：募集要項8種デザイン＆SS集会・撮�
     const canvas = page.locator('canvas').first();
     await expect(canvas).toBeVisible();
 
-    // 1. 24書体表示＆キーワード検索（明朝）による絞り込み
-    await expect(page.getByText('フォント（24種類のデザイン書体）')).toBeVisible();
+    // 1. 39書体表示＆キーワード検索（明朝）による絞り込み
+    await expect(page.getByText('フォント（39種類のデザイン書体）')).toBeVisible();
     const searchInput = page.getByPlaceholder(/書体名・雰囲気でさがす/);
     await searchInput.fill('ひな明朝');
     await expect(page.getByRole('button', { name: /ひな明朝/ })).toBeVisible();
@@ -282,7 +287,7 @@ test.describe('新機能検証：募集要項8種デザイン＆SS集会・撮�
     const wcHash = await canvas.evaluate((c: HTMLCanvasElement) => c.toDataURL('image/png'));
     expect(wcHash).not.toBe(fireHash);
 
-    // 3. スクショ選択で13種写真フィルター（カテゴリ切替・効き具合スライダー）＆8種フレーム・プロ微調整折りたたみ確認
+    // 3. スクショ選択で28種写真フィルター（カテゴリ切替・効き具合スライダー）＆13種フレーム・プロ微調整折りたたみ確認
     const box = await canvas.boundingBox();
     expect(box).not.toBeNull();
     await page.mouse.click(box!.x + box!.width * 0.5, box!.y + box!.height * 0.45);

@@ -153,11 +153,11 @@ export const GuildInfoForm: React.FC = () => {
         </button>
       </div>
 
-      {/* ワンクリック カードデザイン切替（8種類） */}
+      {/* ワンクリック カードデザイン切替（14種類） */}
       <div className="space-y-2 rounded-xl border border-slate-200 bg-slate-50/80 p-2.5">
         <div className="flex items-center gap-1.5 text-xs font-extrabold text-slate-800">
           <Palette className="h-3.5 w-3.5 text-blue-600" />
-          <span>要項カードのデザイン（9種類・透過対応）</span>
+          <span>要項カードのデザイン（14種類・透過対応）</span>
         </div>
         <div className="grid grid-cols-2 gap-1.5">
           {INFO_CARD_THEME_PRESETS.map((preset) => {

@@ -1,3 +1,4 @@
+import { drawThemeTexture } from './themeArtwork';
 import { TextElement, TextTextureType } from '../types/editor';
 
 const VERTICAL_ROTATE_CHARS = new Set([
@@ -744,6 +745,8 @@ function renderTexturedGlyphCanvas(
       octx.arc(wx, wy, wr, 0, Math.PI * 2);
       octx.fill();
     }
+  } else {
+    drawThemeTexture(octx, texture, cw, ch, pseudoRand);
   }
 
   // 3. 文字ストロークの上辺ハイライト（積雪キャップ or 立体ベベル光沢）＋ 下辺内側シャドウ

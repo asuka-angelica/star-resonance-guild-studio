@@ -202,7 +202,19 @@ export type TextTextureType =
   | 'metallic-bevel'
   | 'sakura-petal'
   | 'fire-ember'
-  | 'watercolor';
+  | 'watercolor'
+  | 'gummy'
+  | 'whip'
+  | 'ink'
+  | 'brand'
+  | 'chrome'
+  | 'aurora'
+  | 'obsidian'
+  | 'ruby'
+  | 'silver-foil'
+  | 'pencil'
+  | 'stitch'
+  | 'wood';
 
 export interface TextElement extends BaseElement {
   type: 'text';
@@ -261,7 +273,12 @@ export type ImageFrameStyle =
   | 'diagonal'
   | 'circle'
   | 'arch'
-  | 'film';
+  | 'film'
+  | 'sugar-heart'
+  | 'torn-paper'
+  | 'pixel-window'
+  | 'cathedral'
+  | 'leaf-window';
 
 export type PhotoFilterPreset =
   | 'none'
@@ -276,7 +293,22 @@ export type PhotoFilterPreset =
   | 'pastel'
   | 'warm'
   | 'vivid'
-  | 'mono';
+  | 'mono'
+  | 'milky-pink'
+  | 'soda-float'
+  | 'marshmallow'
+  | 'old-map'
+  | 'tavern'
+  | 'heroic'
+  | 'digicam'
+  | 'rgb-split'
+  | 'crt'
+  | 'crimson'
+  | 'amethyst'
+  | 'silver'
+  | 'forest-mist'
+  | 'honey-tea'
+  | 'botanical';
 
 export interface ImageElement extends BaseElement {
   type: 'image';
@@ -319,7 +351,12 @@ export type InfoCardTheme =
   | 'wafu-scroll'
   | 'fantasy-gold'
   | 'glass-light'
-  | 'neon-cyber';
+  | 'neon-cyber'
+  | 'sugar-dream'
+  | 'quest-board'
+  | 'digital-pop'
+  | 'midnight-rose'
+  | 'botanical-journey';
 
 export interface InfoRow {
   label: string;
@@ -407,7 +444,12 @@ export type ShapeKind =
   | 'ema-plaque'
   | 'ny-stamp-frame'
   | 'joya-bell'
-  | 'kohaku-banner';
+  | 'kohaku-banner'
+  | 'satin-bow'
+  | 'wax-seal'
+  | 'chrome-star'
+  | 'gothic-rose'
+  | 'leaf-sprig';
 
 export interface ShapeElement extends BaseElement {
   type: 'shape';

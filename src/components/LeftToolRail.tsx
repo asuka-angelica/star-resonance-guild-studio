@@ -1,3 +1,4 @@
+import { DESIGN_THEMES, createThemeOrnament } from '../constants/designThemes';
 import React, { useRef, useState } from 'react';
 import {
   Award,
@@ -521,7 +522,7 @@ export const LeftToolRail: React.FC<LeftToolRailProps> = ({
             <div>
               <h3 className="text-sm font-extrabold text-slate-900">文字を追加する</h3>
               <p className="mt-0.5 text-xs text-slate-500">
-                追加したあと、右側のパネルで24種類のデザイン書体や質感・フチ・光を自由に変えられます。
+                追加したあと、右側のパネルで39種類のデザイン書体や質感・フチ・光を自由に変えられます。
               </p>
             </div>
 
@@ -981,6 +982,22 @@ export const LeftToolRail: React.FC<LeftToolRailProps> = ({
             {(badgeFilter === 'all' || badgeFilter === 'decor') && (
               <div className="space-y-2 border-t border-slate-200 pt-3">
                 <p className="text-xs font-extrabold text-slate-700">装飾パーツ・枠線</p>
+                <div className="grid grid-cols-2 gap-2">
+                  {DESIGN_THEMES.map((theme) => (
+                    <button
+                      key={theme.id}
+                      onClick={() => {
+                        const size = Math.round(Math.min(project.width, project.height) * 0.2);
+                        addElement(createThemeOrnament(
+                          theme, (project.width - size) / 2, (project.height - size) / 2, size
+                        ));
+                      }}
+                      className="rounded-lg border border-slate-300 bg-white px-2 py-2 text-xs font-bold hover:bg-slate-50"
+                    >
+                      {theme.label}
+                    </button>
+                  ))}
+                </div>
               <div className="grid grid-cols-2 gap-2">
                 <button
                   onClick={() =>
