@@ -361,7 +361,17 @@ export type ShapeKind =
   | 'asterisk-divider'
   | 'corner-frame'
   | 'gradient-fade'
-  | 'privacy-blur';
+  | 'privacy-blur'
+  | 'mizuhiki-knot'
+  | 'ume-blossom'
+  | 'gold-cloud'
+  | 'hinode'
+  | 'kadomatsu'
+  | 'kagami-mochi'
+  | 'ema-plaque'
+  | 'ny-stamp-frame'
+  | 'joya-bell'
+  | 'kohaku-banner';
 
 export interface ShapeElement extends BaseElement {
   type: 'shape';

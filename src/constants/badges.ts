@@ -206,7 +206,7 @@ export const BADGE_PRESETS: BadgePreset[] = [
     borderColor: '#f87171',
     category: 'ss-event',
   },
-  // 年賀状・お正月スタンプ（落款印風）
+  // 年末年始・年賀状スタンプ（落款印＆挨拶バッジ）
   {
     text: '賀正',
     shape: 'tag',
@@ -232,11 +232,59 @@ export const BADGE_PRESETS: BadgePreset[] = [
     category: 'new-year',
   },
   {
+    text: '福',
+    shape: 'tag',
+    bgColor: '#b91c1c',
+    textColor: '#fef3c7',
+    borderColor: '#fbbf24',
+    category: 'new-year',
+  },
+  {
     text: '🎍 謹賀新年',
     shape: 'ribbon',
     bgColor: '#991b1b',
     textColor: '#fef3c7',
     borderColor: '#f59e0b',
+    category: 'new-year',
+  },
+  {
+    text: '🎍 あけおめ！',
+    shape: 'pill',
+    bgColor: '#dc2626',
+    textColor: '#fffbeb',
+    borderColor: '#fde68a',
+    category: 'new-year',
+  },
+  {
+    text: '🐑 2027 未年',
+    shape: 'pill',
+    bgColor: '#92400e',
+    textColor: '#fef9c3',
+    borderColor: '#fcd34d',
+    category: 'new-year',
+  },
+  {
+    text: '🌅 良いお年を！',
+    shape: 'ribbon',
+    bgColor: '#c2410c',
+    textColor: '#fffbeb',
+    borderColor: '#fed7aa',
+    category: 'new-year',
+  },
+  {
+    text: '🔔 年越しSS集会',
+    shape: 'pill',
+    bgColor: '#1e1b4b',
+    textColor: '#fde68a',
+    borderColor: '#f59e0b',
+    category: 'new-year',
+  },
+  {
+    text: '✨ 今年もありがとう',
+    shape: 'pill',
+    bgColor: '#b45309',
+    textColor: '#fffbeb',
+    borderColor: '#fde68a',
     category: 'new-year',
   },
 ];

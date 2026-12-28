@@ -27,6 +27,7 @@ import {
   DEFAULT_NEW_YEAR_INFO,
   EffectOverlayType,
   OverlayType,
+  ShapeKind,
   WatermarkStyle,
 } from '../types/editor';
 
@@ -74,6 +75,7 @@ export const LeftToolRail: React.FC<LeftToolRailProps> = ({
   const [textPresetTab, setTextPresetTab] = useState<'featured' | TextPresetCategory | 'all'>(
     'featured'
   );
+  const [badgeFilter, setBadgeFilter] = useState<'all' | 'new-year' | 'guild' | 'decor'>('all');
 
   if (!project) return null;
 
@@ -627,6 +629,17 @@ export const LeftToolRail: React.FC<LeftToolRailProps> = ({
                     ))}
                   </div>
                 </div>
+
+                <button
+                  type="button"
+                  onClick={() => {
+                    setBadgeFilter('new-year');
+                    onChangeTab('badge');
+                  }}
+                  className="w-full rounded-xl border border-red-300 bg-gradient-to-r from-red-50 to-amber-50 px-3 py-2.5 text-xs font-extrabold text-red-900 shadow-2xs transition hover:border-red-500 hover:from-red-100 hover:to-amber-100"
+                >
+                  🎍 水引・うめ・門松・鏡餅などの飾りパーツを追加 →
+                </button>
               </div>
             </div>
           ) : (
@@ -636,131 +649,229 @@ export const LeftToolRail: React.FC<LeftToolRailProps> = ({
         {activeTab === 'badge' && (
           <div className="space-y-4">
             <div>
-              <h3 className="text-sm font-extrabold text-slate-900">スタンプ・バッジを追加</h3>
+              <h3 className="text-sm font-extrabold text-slate-900">スタンプ・装飾パーツを追加</h3>
               <p className="mt-0.5 text-xs text-slate-500">
-                タップするだけで追加。色や文字はあとから自由に変更できます。
+                タップするだけで追加。色や大きさは右パネルやドラッグで自由に変更できます。
               </p>
             </div>
 
-            <div className="space-y-2">
-              <p className="text-xs font-extrabold text-slate-700">ギルド募集向けバッジ</p>
-              <div className="flex flex-wrap gap-2">
-                {BADGE_PRESETS.filter(
-                  (bp) => bp.category !== 'ss-event' && bp.category !== 'new-year'
-                ).map((bp) => (
-                  <button
-                    key={bp.text}
-                    onClick={() =>
-                      addElement({
-                        id: `bdg_${Math.random().toString(36).slice(2, 9)}`,
-                        type: 'badge',
-                        label: bp.text,
-                        x: Math.round(project.width / 2 - 160),
-                        y: Math.round(project.height / 2 - 35),
-                        width: 320,
-                        height: 68,
-                        rotation: 0,
-                        opacity: 1,
-                        visible: true,
-                        locked: false,
-                        text: bp.text,
-                        shape: bp.shape,
-                        bgColor: bp.bgColor,
-                        textColor: bp.textColor,
-                        borderColor: bp.borderColor,
-                        borderWidth: 2,
-                        fontFamily: 'M PLUS Rounded 1c',
-                        fontSize: 28,
-                      })
-                    }
-                    style={{ backgroundColor: bp.bgColor, color: bp.textColor }}
-                    className="rounded-full px-3 py-1.5 text-xs font-extrabold shadow-xs transition hover:scale-105"
-                  >
-                    ＋ {bp.text}
-                  </button>
-                ))}
-              </div>
+            {/* カテゴリ絞り込みタブ（増えてもスッキリ探せる） */}
+            <div className="grid grid-cols-4 gap-1 rounded-xl bg-slate-100 p-1 text-[10.5px] font-bold">
+              {(
+                [
+                  { id: 'all', label: 'すべて' },
+                  { id: 'new-year', label: '🎍年末年始' },
+                  { id: 'guild', label: '募集・SS' },
+                  { id: 'decor', label: '枠・便利' },
+                ] as const
+              ).map((tab) => (
+                <button
+                  key={tab.id}
+                  type="button"
+                  onClick={() => setBadgeFilter(tab.id)}
+                  className={`whitespace-nowrap rounded-lg py-1 transition ${
+                    badgeFilter === tab.id
+                      ? 'bg-white text-blue-700 shadow-2xs'
+                      : 'text-slate-600 hover:text-slate-900'
+                  }`}
+                >
+                  {tab.label}
+                </button>
+              ))}
             </div>
 
-            <div className="space-y-2 border-t border-slate-200 pt-3">
-              <p className="text-xs font-extrabold text-pink-700">📸 SS集会・撮影会向けバッジ</p>
-              <div className="flex flex-wrap gap-2">
-                {BADGE_PRESETS.filter((bp) => bp.category === 'ss-event').map((bp) => (
-                  <button
-                    key={bp.text}
-                    onClick={() =>
-                      addElement({
-                        id: `bdg_${Math.random().toString(36).slice(2, 9)}`,
-                        type: 'badge',
-                        label: bp.text,
-                        x: Math.round(project.width / 2 - 160),
-                        y: Math.round(project.height / 2 - 35),
-                        width: 320,
-                        height: 68,
-                        rotation: 0,
-                        opacity: 1,
-                        visible: true,
-                        locked: false,
-                        text: bp.text,
-                        shape: bp.shape,
-                        bgColor: bp.bgColor,
-                        textColor: bp.textColor,
-                        borderColor: bp.borderColor,
-                        borderWidth: 2,
-                        fontFamily: 'M PLUS Rounded 1c',
-                        fontSize: 28,
-                      })
-                    }
-                    style={{ backgroundColor: bp.bgColor, color: bp.textColor }}
-                    className="rounded-full px-3 py-1.5 text-xs font-extrabold shadow-xs transition hover:scale-105"
-                  >
-                    ＋ {bp.text}
-                  </button>
-                ))}
+            {/* 年末年始・年賀状イラスト装飾パーツ（年賀状モード時または年末年始タブで最上部に表示） */}
+            {(badgeFilter === 'new-year' ||
+              (badgeFilter === 'all' && project.purpose === 'new-year')) && (
+              <div className="space-y-3 rounded-xl border border-red-200/80 bg-gradient-to-br from-red-50/70 to-amber-50/70 p-2.5">
+                <p className="text-xs font-extrabold text-red-900">
+                  🎍 年末年始・年賀状の和風パーツ（10種）
+                </p>
+                <div className="grid grid-cols-2 gap-1.5">
+                  {(
+                    [
+                      { kind: 'mizuhiki-knot', label: '🎀 水引あわじ結び', w: 540, h: 120, fill: '#dc2626', stroke: '#f59e0b' },
+                      { kind: 'ume-blossom', label: '🌺 紅白うめ花', w: 240, h: 240, fill: '#e11d48', stroke: '#f59e0b' },
+                      { kind: 'gold-cloud', label: '☁ 金の和雲・瑞雲', w: 380, h: 130, fill: '#fbbf24', stroke: '#d97706' },
+                      { kind: 'hinode', label: '🌅 初日の出サンバースト', w: 420, h: 240, fill: '#dc2626', stroke: '#fbbf24' },
+                      { kind: 'kadomatsu', label: '🎍 門松', w: 220, h: 280, fill: '#dc2626', stroke: '#f59e0b' },
+                      { kind: 'kagami-mochi', label: '🍊 鏡餅', w: 230, h: 250, fill: '#dc2626', stroke: '#d97706' },
+                      { kind: 'ema-plaque', label: '⛩ 絵馬プレート', w: 360, h: 270, fill: '#dc2626', stroke: '#b45309' },
+                      { kind: 'ny-stamp-frame', label: '📮 年賀切手枠', w: 180, h: 230, fill: '#b91c1c', stroke: '#d97706' },
+                      { kind: 'joya-bell', label: '🔔 除夜の鐘', w: 230, h: 270, fill: '#475569', stroke: '#f59e0b' },
+                      { kind: 'kohaku-banner', label: '🎏 紅白お祝い帯', w: 680, h: 64, fill: '#dc2626', stroke: '#f59e0b' },
+                    ] as { kind: ShapeKind; label: string; w: number; h: number; fill: string; stroke: string }[]
+                  ).map((item) => (
+                    <button
+                      key={item.kind}
+                      type="button"
+                      onClick={() =>
+                        addElement({
+                          id: `shp_${Math.random().toString(36).slice(2, 9)}`,
+                          type: 'shape',
+                          label: item.label,
+                          x: Math.round((project.width - item.w) / 2),
+                          y: Math.round((project.height - item.h) / 2),
+                          width: item.w,
+                          height: item.h,
+                          rotation: 0,
+                          opacity: 1,
+                          visible: true,
+                          locked: false,
+                          shapeKind: item.kind,
+                          fillColor: item.fill,
+                          fillOpacity: 1,
+                          strokeColor: item.stroke,
+                          strokeWidth: 3,
+                          borderRadius: 8,
+                        })
+                      }
+                      className="rounded-lg border border-red-200 bg-white px-2 py-2 text-left text-[11px] font-bold text-slate-800 shadow-2xs transition hover:border-red-400 hover:bg-red-50/50"
+                    >
+                      {item.label}
+                    </button>
+                  ))}
+                </div>
               </div>
-            </div>
+            )}
 
-            <div className="space-y-2 border-t border-slate-200 pt-3">
-              <p className="text-xs font-extrabold text-red-800">🎍 年賀状・落款スタンプ</p>
-              <div className="flex flex-wrap gap-2">
-                {BADGE_PRESETS.filter((bp) => bp.category === 'new-year').map((bp) => (
+            {(badgeFilter === 'all' || badgeFilter === 'guild') && (
+              <>
+                <div className="space-y-2">
+                  <p className="text-xs font-extrabold text-slate-700">ギルド募集向けバッジ</p>
+                  <div className="flex flex-wrap gap-2">
+                    {BADGE_PRESETS.filter(
+                      (bp) => bp.category !== 'ss-event' && bp.category !== 'new-year'
+                    ).map((bp) => (
+                      <button
+                        key={bp.text}
+                        onClick={() =>
+                          addElement({
+                            id: `bdg_${Math.random().toString(36).slice(2, 9)}`,
+                            type: 'badge',
+                            label: bp.text,
+                            x: Math.round(project.width / 2 - 160),
+                            y: Math.round(project.height / 2 - 35),
+                            width: 320,
+                            height: 68,
+                            rotation: 0,
+                            opacity: 1,
+                            visible: true,
+                            locked: false,
+                            text: bp.text,
+                            shape: bp.shape,
+                            bgColor: bp.bgColor,
+                            textColor: bp.textColor,
+                            borderColor: bp.borderColor,
+                            borderWidth: 2,
+                            fontFamily: 'M PLUS Rounded 1c',
+                            fontSize: 28,
+                          })
+                        }
+                        style={{ backgroundColor: bp.bgColor, color: bp.textColor }}
+                        className="rounded-full px-3 py-1.5 text-xs font-extrabold shadow-xs transition hover:scale-105"
+                      >
+                        ＋ {bp.text}
+                      </button>
+                    ))}
+                  </div>
+                </div>
+
+                <div className="space-y-2 border-t border-slate-200 pt-3">
+                  <p className="text-xs font-extrabold text-pink-700">📸 SS集会・撮影会向けバッジ</p>
+                  <div className="flex flex-wrap gap-2">
+                    {BADGE_PRESETS.filter((bp) => bp.category === 'ss-event').map((bp) => (
+                      <button
+                        key={bp.text}
+                        onClick={() =>
+                          addElement({
+                            id: `bdg_${Math.random().toString(36).slice(2, 9)}`,
+                            type: 'badge',
+                            label: bp.text,
+                            x: Math.round(project.width / 2 - 160),
+                            y: Math.round(project.height / 2 - 35),
+                            width: 320,
+                            height: 68,
+                            rotation: 0,
+                            opacity: 1,
+                            visible: true,
+                            locked: false,
+                            text: bp.text,
+                            shape: bp.shape,
+                            bgColor: bp.bgColor,
+                            textColor: bp.textColor,
+                            borderColor: bp.borderColor,
+                            borderWidth: 2,
+                            fontFamily: 'M PLUS Rounded 1c',
+                            fontSize: 28,
+                          })
+                        }
+                        style={{ backgroundColor: bp.bgColor, color: bp.textColor }}
+                        className="rounded-full px-3 py-1.5 text-xs font-extrabold shadow-xs transition hover:scale-105"
+                      >
+                        ＋ {bp.text}
+                      </button>
+                    ))}
+                  </div>
+                </div>
+              </>
+            )}
+
+            {(badgeFilter === 'all' || badgeFilter === 'new-year') && (
+              <div className="space-y-2.5 border-t border-slate-200 pt-3">
+                <p className="text-xs font-extrabold text-red-800">🎍 年末年始・年賀状スタンプ</p>
+                <div className="flex flex-wrap gap-2">
+                  {BADGE_PRESETS.filter((bp) => bp.category === 'new-year').map((bp) => (
+                    <button
+                      key={bp.text}
+                      onClick={() => {
+                        const isSeal = bp.text.length <= 2;
+                        addElement({
+                          id: `bdg_${Math.random().toString(36).slice(2, 9)}`,
+                          type: 'badge',
+                          label: bp.text,
+                          x: Math.round(project.width / 2 - (isSeal ? 50 : 150)),
+                          y: Math.round(project.height / 2 - (isSeal ? 50 : 34)),
+                          width: isSeal ? 100 : 300,
+                          height: isSeal ? 100 : 68,
+                          rotation: isSeal ? -3 : 0,
+                          opacity: 0.95,
+                          visible: true,
+                          locked: false,
+                          text: bp.text,
+                          shape: bp.shape,
+                          bgColor: bp.bgColor,
+                          textColor: bp.textColor,
+                          borderColor: bp.borderColor,
+                          borderWidth: 3,
+                          fontFamily: 'Yuji Syuku',
+                          fontSize: isSeal ? 34 : 30,
+                        });
+                      }}
+                      style={{ backgroundColor: bp.bgColor, color: bp.textColor }}
+                      className="rounded-lg border border-amber-200/70 px-3 py-1.5 text-xs font-extrabold shadow-xs transition hover:scale-105"
+                    >
+                      ＋ {bp.text}
+                    </button>
+                  ))}
+                </div>
+
+                {/* 通常モードで「すべて」表示中も、ここから1タップで和風10パーツを表示可能 */}
+                {badgeFilter === 'all' && project.purpose !== 'new-year' && (
                   <button
-                    key={bp.text}
-                    onClick={() => {
-                      const isSeal = bp.text.length <= 2;
-                      addElement({
-                        id: `bdg_${Math.random().toString(36).slice(2, 9)}`,
-                        type: 'badge',
-                        label: bp.text,
-                        x: Math.round(project.width / 2 - (isSeal ? 50 : 150)),
-                        y: Math.round(project.height / 2 - (isSeal ? 50 : 34)),
-                        width: isSeal ? 100 : 300,
-                        height: isSeal ? 100 : 68,
-                        rotation: isSeal ? -3 : 0,
-                        opacity: 0.95,
-                        visible: true,
-                        locked: false,
-                        text: bp.text,
-                        shape: bp.shape,
-                        bgColor: bp.bgColor,
-                        textColor: bp.textColor,
-                        borderColor: bp.borderColor,
-                        borderWidth: 3,
-                        fontFamily: 'Yuji Syuku',
-                        fontSize: isSeal ? 34 : 30,
-                      });
-                    }}
-                    style={{ backgroundColor: bp.bgColor, color: bp.textColor }}
-                    className="rounded-lg border border-amber-200/70 px-3 py-1.5 text-xs font-extrabold shadow-xs transition hover:scale-105"
+                    type="button"
+                    onClick={() => setBadgeFilter('new-year')}
+                    className="mt-1 w-full rounded-lg border border-red-200 bg-red-50/70 px-3 py-2 text-xs font-extrabold text-red-800 hover:bg-red-100"
                   >
-                    ＋ {bp.text}
+                    🎍 水引・うめ・門松・鏡餅・絵馬・除夜の鐘など10種を見る →
                   </button>
-                ))}
+                )}
               </div>
-            </div>
+            )}
 
-            <div className="space-y-2 border-t border-slate-200 pt-3">
-              <p className="text-xs font-extrabold text-slate-700">装飾パーツ・枠線</p>
+            {(badgeFilter === 'all' || badgeFilter === 'decor') && (
+              <div className="space-y-2 border-t border-slate-200 pt-3">
+                <p className="text-xs font-extrabold text-slate-700">装飾パーツ・枠線</p>
               <div className="grid grid-cols-2 gap-2">
                 <button
                   onClick={() =>
@@ -947,6 +1058,7 @@ export const LeftToolRail: React.FC<LeftToolRailProps> = ({
                 </button>
               </div>
             </div>
+            )}
           </div>
         )}
 

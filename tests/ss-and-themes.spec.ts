@@ -315,6 +315,21 @@ test.describe('新機能検証：募集要項8種デザイン＆SS集会・撮�
     const rainHash = await canvas.evaluate((c: HTMLCanvasElement) => c.toDataURL('image/png'));
     expect(rainHash).not.toBe(prismHash);
 
+    // 5. v1.7改善：年末年始・年賀状向け和風ベクターパーツ10種＆スタンプ追加が動作すること
+    await page.getByRole('tab', { name: 'バッジ', exact: true }).click();
+    await page.getByRole('button', { name: '🎍年末年始' }).click();
+    const beforeSeasonal = await canvas.evaluate((c: HTMLCanvasElement) => c.toDataURL('image/png'));
+    await page.getByRole('button', { name: /水引あわじ結び/ }).click();
+    await page.getByRole('button', { name: /紅白うめ花/ }).click();
+    await page.getByRole('button', { name: /門松/ }).click();
+    await page.getByRole('button', { name: /鏡餅/ }).click();
+    await page.getByRole('button', { name: /除夜の鐘/ }).click();
+    await page.waitForTimeout(120);
+    const afterSeasonal = await canvas.evaluate((c: HTMLCanvasElement) => c.toDataURL('image/png'));
+    expect(afterSeasonal).not.toBe(beforeSeasonal);
+    await expect(page.getByRole('button', { name: /良いお年を/ })).toBeVisible();
+    await expect(page.getByRole('button', { name: /2027 未年/ })).toBeVisible();
+
     expect(errors).toEqual([]);
   });
 });

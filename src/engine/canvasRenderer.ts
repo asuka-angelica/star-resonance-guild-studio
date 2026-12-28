@@ -14,6 +14,7 @@ import {
   WatermarkConfig,
 } from '../types/editor';
 import { drawRoundedRectPath, drawTextElement, hexToRgba } from './textLayout';
+import { drawSeasonalShape } from './seasonalShapes';
 
 export type LoadedImageMap = Record<string, HTMLImageElement>;
 
@@ -1507,6 +1508,8 @@ function drawShapeElement(ctx: CanvasRenderingContext2D, el: ShapeElement) {
       ctx.strokeStyle = hexToRgba(el.strokeColor || '#ffffff', 0.55);
       ctx.stroke();
     }
+  } else {
+    drawSeasonalShape(ctx, el);
   }
 
   ctx.restore();
