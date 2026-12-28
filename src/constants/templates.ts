@@ -1,3 +1,4 @@
+import { photoStories } from './photoStories';
 import {
   ASPECT_CONFIG,
   AspectRatio,
@@ -3376,6 +3377,7 @@ export const TEMPLATES: TemplateDefinition[] = [
     },
   },
 
+  ...photoStories(createBaseText),
   {
     id: 'blank-free',
     name: '白紙から自由に作る',
