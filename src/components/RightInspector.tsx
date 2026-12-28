@@ -22,6 +22,8 @@ import {
   TextTextureType,
 } from '../types/editor';
 import { INFO_CARD_THEME_PRESETS } from '../constants/infoCardThemes';
+import { DESIGN_THEMES } from '../constants/designThemes';
+import { THEME_FILTERS } from '../constants/themeFilters';
 import {
   FONT_CATEGORY_LABELS,
   FONT_OPTIONS,
@@ -187,6 +189,9 @@ const TextInspector: React.FC<{
 }> = ({ el, fontCategory, setFontCategory, showAdvanced, setShowAdvanced, onChange }) => {
   const [fontSearch, setFontSearch] = useState('');
   const [presetTab, setPresetTab] = useState<'featured' | TextPresetCategory | 'all'>('featured');
+  const [textureTab, setTextureTab] = useState<'all' | 'classic' | 'sweet-nature' | 'metal-dark'>(
+    'all'
+  );
 
   const query = fontSearch.trim().toLowerCase();
   const fonts = FONT_OPTIONS.filter((f) => {
@@ -298,42 +303,84 @@ const TextInspector: React.FC<{
         </label>
       </div>
 
-      {/* 文字内部の質感テクスチャ（9種）＆立体3D */}
+      {/* 文字内部の質感テクスチャ（21種）＆立体3D */}
       <div className="space-y-2 rounded-xl border border-indigo-100 bg-indigo-50/50 p-2.5">
-        <div className="flex items-center justify-between">
+        <div className="flex items-center justify-between gap-1">
           <span className="text-xs font-extrabold text-indigo-900">
             文字の質感テクスチャ＆立体3D
           </span>
           <span className="rounded bg-white/80 px-1.5 py-0.5 text-[10px] font-bold text-indigo-700">
-            9種類
+            21種類
           </span>
         </div>
-        <div className="grid grid-cols-3 gap-1">
+
+        <div className="flex gap-0.5 rounded-lg bg-white/80 p-0.5 text-[10px] font-bold">
           {(
             [
-              { id: 'none', label: '標準' },
-              { id: 'frost-snow', label: '❄ 積雪＆氷結' },
-              { id: 'gold-foil', label: '✨ 金箔ラメ' },
-              { id: 'galaxy', label: '🌌 星空内蔵' },
-              { id: 'sakura-petal', label: '🌸 桜吹雪' },
-              { id: 'fire-ember', label: '🔥 紅蓮炎' },
-              { id: 'hologram', label: '🌈 プリズム' },
-              { id: 'watercolor', label: '🎨 水彩' },
-              { id: 'metallic-bevel', label: '💎 立体ツヤ' },
-            ] as { id: TextTextureType; label: string }[]
-          ).map((tx) => (
+              { id: 'all', label: 'すべて(21)' },
+              { id: 'classic', label: '定番・光' },
+              { id: 'sweet-nature', label: 'ゆめ・自然' },
+              { id: 'metal-dark', label: '金属・ダーク' },
+            ] as const
+          ).map((t) => (
             <button
-              key={tx.id}
-              onClick={() => onChange({ textTexture: tx.id }, true)}
-              className={`whitespace-nowrap rounded-lg border px-1 py-1.5 text-[10.5px] font-bold transition ${
-                (el.textTexture ?? 'none') === tx.id
-                  ? 'border-indigo-600 bg-indigo-600 text-white shadow-xs'
-                  : 'border-slate-200 bg-white text-slate-700 hover:bg-slate-50'
+              key={t.id}
+              type="button"
+              onClick={() => setTextureTab(t.id)}
+              className={`flex-1 whitespace-nowrap rounded px-1 py-1 transition ${
+                textureTab === t.id
+                  ? 'bg-indigo-600 text-white shadow-2xs'
+                  : 'text-slate-600 hover:text-slate-900'
               }`}
             >
-              {tx.label}
+              {t.label}
             </button>
           ))}
+        </div>
+
+        <div className="max-h-[164px] overflow-y-auto pr-1">
+          <div className="grid grid-cols-3 gap-1">
+            {(
+              [
+                { id: 'none', label: '標準', group: 'classic' },
+                { id: 'frost-snow', label: '❄ 積雪＆氷結', group: 'classic' },
+                { id: 'gold-foil', label: '✨ 金箔ラメ', group: 'classic' },
+                { id: 'galaxy', label: '🌌 星空内蔵', group: 'classic' },
+                { id: 'sakura-petal', label: '🌸 桜吹雪', group: 'classic' },
+                { id: 'fire-ember', label: '🔥 紅蓮炎', group: 'classic' },
+                { id: 'hologram', label: '🌈 プリズム', group: 'classic' },
+                { id: 'watercolor', label: '🎨 水彩', group: 'classic' },
+                { id: 'metallic-bevel', label: '💎 立体ツヤ', group: 'classic' },
+                { id: 'gummy', label: '🍬 グミ', group: 'sweet-nature' },
+                { id: 'whip', label: '🍦 ホイップ', group: 'sweet-nature' },
+                { id: 'pencil', label: '✏️ 色鉛筆', group: 'sweet-nature' },
+                { id: 'stitch', label: '🧵 刺繍', group: 'sweet-nature' },
+                { id: 'wood', label: '🪵 木目', group: 'sweet-nature' },
+                { id: 'ink', label: '🖋 かすれインク', group: 'metal-dark' },
+                { id: 'brand', label: '🔥 焼き印', group: 'metal-dark' },
+                { id: 'chrome', label: '🪩 クローム', group: 'metal-dark' },
+                { id: 'aurora', label: '🌈 オーロラ金属', group: 'metal-dark' },
+                { id: 'obsidian', label: '🖤 黒曜石', group: 'metal-dark' },
+                { id: 'ruby', label: '♦ ルビー', group: 'metal-dark' },
+                { id: 'silver-foil', label: '🪙 銀箔', group: 'metal-dark' },
+              ] as { id: TextTextureType; label: string; group: 'classic' | 'sweet-nature' | 'metal-dark' }[]
+            )
+              .filter((tx) => textureTab === 'all' || tx.id === 'none' || tx.group === textureTab)
+              .map((tx) => (
+                <button
+                  key={tx.id}
+                  onClick={() => onChange({ textTexture: tx.id }, true)}
+                  className={`truncate whitespace-nowrap rounded-lg border px-1 py-1.5 text-[10px] font-bold transition ${
+                    (el.textTexture ?? 'none') === tx.id
+                      ? 'border-indigo-600 bg-indigo-600 text-white shadow-xs'
+                      : 'border-slate-200 bg-white text-slate-700 hover:bg-slate-50'
+                  }`}
+                  title={tx.label}
+                >
+                  {tx.label}
+                </button>
+              ))}
+          </div>
         </div>
         <PropSlider
           label="立体3Dの厚み"
@@ -398,7 +445,7 @@ const TextInspector: React.FC<{
         </div>
       </div>
 
-      {/* デザインフォント選択（24書体・検索＆カテゴリ絞り込み付きで迷わない） */}
+      {/* デザインフォント選択（39書体・検索＆カテゴリ絞り込み付きで迷わない） */}
       <div className="space-y-2 border-t border-slate-200 pt-3">
         <div className="flex items-center justify-between gap-2">
           <label className="text-xs font-extrabold text-slate-800">
@@ -755,16 +802,30 @@ const ImageInspector: React.FC<{
   onPickImage: () => void;
   onChange: (patch: Partial<ImageElement>, history?: boolean) => void;
 }> = ({ el, onPickImage, onChange }) => {
-  const [filterCategory, setFilterCategory] = useState<PhotoFilterCategory>('all');
+  const [filterCategory, setFilterCategory] = useState<
+    PhotoFilterCategory | 'classic' | 'theme'
+  >('all');
+  const [filterSearch, setFilterSearch] = useState('');
   const [showProRetouch, setShowProRetouch] = useState(false);
   const [showCropControls, setShowCropControls] = useState(false);
 
-  const visibleFilters = PHOTO_FILTER_OPTIONS.filter(
-    (pf) =>
-      filterCategory === 'all' ||
-      pf.id === 'none' ||
-      pf.category === filterCategory
-  );
+  const fQuery = filterSearch.trim().toLowerCase();
+  const visibleFilters = PHOTO_FILTER_OPTIONS.filter((pf) => {
+    const isTheme = Boolean(THEME_FILTERS[pf.id]);
+    const matchesCat =
+      filterCategory === 'all'
+        ? true
+        : pf.id === 'none'
+          ? true
+          : filterCategory === 'theme'
+            ? isTheme
+            : filterCategory === 'classic'
+              ? !isTheme
+              : pf.category === filterCategory;
+    if (!matchesCat) return false;
+    if (!fQuery) return true;
+    return pf.label.toLowerCase().includes(fQuery) || pf.hint.toLowerCase().includes(fQuery);
+  });
 
   const hasCustomRetouch =
     el.brightness !== 100 ||
@@ -789,7 +850,17 @@ const ImageInspector: React.FC<{
         {el.assetId ? '別のスクショに差し替える' : 'スクショを選ぶ'}
       </button>
 
-      {/* ワンクリック写真フィルター（カテゴリ＆色見本スウォッチ付きで直感選択） */}
+      {Math.abs(el.rotation) === 90 && (
+        <button
+          type="button"
+          onClick={() => onChange({ rotation: -el.rotation }, true)}
+          className="w-full rounded-lg border border-blue-200 bg-blue-50 px-3 py-2 text-xs font-bold text-blue-800 hover:bg-blue-100"
+        >
+          写真が逆さのときは180度回転
+        </button>
+      )}
+
+      {/* ワンクリック写真フィルター（カテゴリ＆検索＆コンパクトスクロールで迷わない） */}
       <div className="space-y-2 border-t border-slate-200 pt-3">
         <div className="flex items-center justify-between gap-1">
           <p className="text-xs font-extrabold text-slate-800">
@@ -797,19 +868,32 @@ const ImageInspector: React.FC<{
           </p>
         </div>
 
-        <div className="flex gap-1 rounded-lg bg-slate-100 p-0.5 text-[10.5px] font-bold">
+        <div className="relative">
+          <Search className="pointer-events-none absolute left-2.5 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-slate-400" />
+          <input
+            type="text"
+            value={filterSearch}
+            onChange={(e) => setFilterSearch(e.target.value)}
+            placeholder="フィルター名でさがす（例：ピンク、夜）"
+            className="w-full rounded-lg border border-slate-200 bg-slate-50 py-1.5 pl-8 pr-2.5 text-[11px] text-slate-800 placeholder:text-slate-400 focus:border-blue-500 focus:bg-white focus:outline-none"
+          />
+        </div>
+
+        <div className="flex flex-wrap gap-1 rounded-lg bg-slate-100 p-0.5 text-[10px] font-bold">
           {(
             [
               { id: 'all', label: `すべて(${PHOTO_FILTER_OPTIONS.length})` },
+              { id: 'classic', label: '定番' },
+              { id: 'theme', label: '新作テーマ' },
               { id: 'clear-emo', label: '透明感・エモ' },
               { id: 'warm-film', label: 'あたたか・映画' },
-            ] as { id: PhotoFilterCategory; label: string }[]
+            ] as { id: PhotoFilterCategory | 'classic' | 'theme'; label: string }[]
           ).map((tab) => (
             <button
               key={tab.id}
               type="button"
               onClick={() => setFilterCategory(tab.id)}
-              className={`flex-1 rounded-md py-1 transition ${
+              className={`flex-1 whitespace-nowrap rounded-md px-1.5 py-1 transition ${
                 filterCategory === tab.id
                   ? 'bg-white text-blue-700 shadow-2xs'
                   : 'text-slate-600 hover:text-slate-900'
@@ -820,28 +904,36 @@ const ImageInspector: React.FC<{
           ))}
         </div>
 
-        <div className="grid grid-cols-2 gap-1.5">
-          {visibleFilters.map((pf) => {
-            const active = (el.photoFilter ?? 'none') === pf.id;
-            return (
-              <button
-                key={pf.id}
-                title={pf.hint}
-                onClick={() => onChange({ photoFilter: pf.id }, true)}
-                className={`flex items-center gap-1.5 rounded-lg border px-2 py-1.5 text-left text-[11px] font-bold transition ${
-                  active
-                    ? 'border-blue-600 bg-blue-50 text-blue-700 shadow-2xs'
-                    : 'border-slate-200 bg-white text-slate-700 hover:bg-slate-50'
-                }`}
-              >
-                <span
-                  className="h-3.5 w-3.5 shrink-0 rounded-full border border-slate-300/80"
-                  style={{ background: pf.swatch }}
-                />
-                <span className="truncate">{pf.label}</span>
-              </button>
-            );
-          })}
+        <div className="max-h-[216px] overflow-y-auto rounded-xl border border-slate-100 bg-slate-50/50 p-1.5">
+          {visibleFilters.length === 0 ? (
+            <p className="py-4 text-center text-[11px] text-slate-500">
+              一致するフィルターがありません
+            </p>
+          ) : (
+            <div className="grid grid-cols-2 gap-1.5">
+              {visibleFilters.map((pf) => {
+                const active = (el.photoFilter ?? 'none') === pf.id;
+                return (
+                  <button
+                    key={pf.id}
+                    title={pf.hint}
+                    onClick={() => onChange({ photoFilter: pf.id }, true)}
+                    className={`flex items-center gap-1.5 rounded-lg border px-2 py-1.5 text-left text-[11px] font-bold transition ${
+                      active
+                        ? 'border-blue-600 bg-blue-50 text-blue-700 shadow-2xs'
+                        : 'border-slate-200 bg-white text-slate-700 hover:bg-slate-50'
+                    }`}
+                  >
+                    <span
+                      className="h-3.5 w-3.5 shrink-0 rounded-full border border-slate-300/80"
+                      style={{ background: pf.swatch }}
+                    />
+                    <span className="truncate">{pf.label}</span>
+                  </button>
+                );
+              })}
+            </div>
+          )}
         </div>
 
         {(el.photoFilter ?? 'none') !== 'none' && (
@@ -858,10 +950,10 @@ const ImageInspector: React.FC<{
         )}
       </div>
 
-      {/* 写真のフレーム・切り抜き（8種コンパクトグリッド） */}
+      {/* 写真のフレーム・切り抜き（13種コンパクトグリッド） */}
       <div className="space-y-2 border-t border-slate-200 pt-3">
-        <p className="text-xs font-extrabold text-slate-800">写真のフレーム・切り抜き形（8種）</p>
-        <div className="grid grid-cols-4 gap-1">
+        <p className="text-xs font-extrabold text-slate-800">写真のフレーム・切り抜き形（13種）</p>
+        <div className="grid grid-cols-3 gap-1">
           {(
             [
               { id: 'none', label: '枠なし' },
@@ -872,12 +964,18 @@ const ImageInspector: React.FC<{
               { id: 'circle', label: '丸型' },
               { id: 'arch', label: 'アーチ窓' },
               { id: 'film', label: 'フィルム' },
+              { id: 'sugar-heart', label: 'ハート' },
+              { id: 'torn-paper', label: '羊皮紙' },
+              { id: 'pixel-window', label: 'PCウィンドウ' },
+              { id: 'cathedral', label: '尖塔窓' },
+              { id: 'leaf-window', label: '木の葉' },
             ] as { id: ImageFrameStyle; label: string }[]
           ).map((f) => (
             <button
               key={f.id}
               onClick={() => onChange({ frameStyle: f.id }, true)}
-              className={`whitespace-nowrap rounded-lg border px-1 py-1.5 text-[10.5px] font-bold transition ${
+              title={f.label}
+              className={`truncate whitespace-nowrap rounded-lg border px-1 py-1.5 text-[10px] font-bold transition ${
                 el.frameStyle === f.id
                   ? 'border-blue-600 bg-blue-50 text-blue-700'
                   : 'border-slate-200 bg-white text-slate-700 hover:bg-slate-50'
@@ -1105,15 +1203,24 @@ const InfoCardInspector: React.FC<{
   onChange: (patch: Partial<InfoCardElement>, history?: boolean) => void;
 }> = ({ el, onJumpGuildForm, onChange }) => {
   const mode = el.cardMode ?? 'guild';
+  const [cardThemeTab, setCardThemeTab] = useState<'all' | 'classic' | 'theme'>('all');
+  const designThemeIds = new Set(DESIGN_THEMES.map((t) => t.id));
+  const visibleCardThemes = INFO_CARD_THEME_PRESETS.filter((p) =>
+    cardThemeTab === 'all'
+      ? true
+      : cardThemeTab === 'theme'
+        ? designThemeIds.has(p.id)
+        : !designThemeIds.has(p.id)
+  );
   return (
     <div className="space-y-4">
-      <h3 className="text-sm font-extrabold text-slate-900">要項カードのデザイン（9種類・透過対応）</h3>
+      <h3 className="text-sm font-extrabold text-slate-900">要項カードのデザイン（14種類・透過対応）</h3>
 
       <button
         onClick={onJumpGuildForm}
-        className="w-full rounded-xl bg-blue-600 px-3 py-2.5 text-xs font-extrabold text-white hover:bg-blue-700"
+        className="w-full whitespace-nowrap rounded-xl bg-blue-600 px-3 py-2.5 text-xs font-extrabold text-white hover:bg-blue-700"
       >
-        📋 表示する内容（ギルド / SS集会）を編集 →
+        📋 表示内容（ギルド / SS集会）を編集 →
       </button>
 
       {/* カード内容モード切替 */}
@@ -1139,44 +1246,66 @@ const InfoCardInspector: React.FC<{
         </div>
       </div>
 
-      {/* 8種のデザインプリセットギャラリー */}
-      <div>
-        <p className="mb-1.5 text-xs font-extrabold text-slate-800">
-          ワンクリック デザイン切替（かわいい〜和風・雑誌風まで）
+      {/* 14種のデザインプリセットギャラリー（分類切替＋スクロール枠でスッキリ表示） */}
+      <div className="space-y-2">
+        <p className="text-xs font-extrabold text-slate-800">
+          ワンクリック デザイン切替（かわいい〜和風・新作5テーマ）
         </p>
-        <div className="grid grid-cols-2 gap-1.5">
-          {INFO_CARD_THEME_PRESETS.map((preset) => {
-            const active = el.theme === preset.id;
-            return (
-              <button
-                key={preset.id}
-                onClick={() => onChange(preset.patch, true)}
-                className={`flex flex-col rounded-xl border p-2 text-left transition ${
-                  active
-                    ? 'border-blue-600 bg-blue-50 ring-1 ring-blue-500'
-                    : 'border-slate-200 bg-white hover:border-blue-400 hover:bg-slate-50'
-                }`}
-              >
-                <div className="flex items-center justify-between gap-1">
-                  <span
-                    className="h-4 w-4 shrink-0 rounded-full border border-slate-300"
-                    style={{
-                      background: `linear-gradient(135deg, ${preset.swatchBg} 50%, ${preset.swatchAccent} 50%)`,
-                    }}
-                  />
-                  <span className="rounded bg-slate-100 px-1.5 py-0.5 text-[10px] font-bold text-slate-600">
-                    {preset.vibe}
+        <div className="grid grid-cols-3 gap-1 rounded-lg bg-slate-100 p-0.5 text-[10px] font-bold">
+          {(
+            [
+              { id: 'all', label: `すべて(${INFO_CARD_THEME_PRESETS.length})` },
+              { id: 'classic', label: '定番・透過(9)' },
+              { id: 'theme', label: '新作テーマ(5)' },
+            ] as const
+          ).map((t) => (
+            <button
+              key={t.id}
+              type="button"
+              onClick={() => setCardThemeTab(t.id)}
+              className={`whitespace-nowrap rounded-md py-1 transition ${
+                cardThemeTab === t.id ? 'bg-white text-blue-700 shadow-2xs' : 'text-slate-600'
+              }`}
+            >
+              {t.label}
+            </button>
+          ))}
+        </div>
+        <div className="max-h-[236px] overflow-y-auto pr-1">
+          <div className="grid grid-cols-2 gap-1.5">
+            {visibleCardThemes.map((preset) => {
+              const active = el.theme === preset.id;
+              return (
+                <button
+                  key={preset.id}
+                  onClick={() => onChange(preset.patch, true)}
+                  className={`flex flex-col rounded-xl border p-2 text-left transition ${
+                    active
+                      ? 'border-blue-600 bg-blue-50 ring-1 ring-blue-500'
+                      : 'border-slate-200 bg-white hover:border-blue-400 hover:bg-slate-50'
+                  }`}
+                >
+                  <div className="flex items-center justify-between gap-1">
+                    <span
+                      className="h-4 w-4 shrink-0 rounded-full border border-slate-300"
+                      style={{
+                        background: `linear-gradient(135deg, ${preset.swatchBg} 50%, ${preset.swatchAccent} 50%)`,
+                      }}
+                    />
+                    <span className="rounded bg-slate-100 px-1.5 py-0.5 text-[10px] font-bold text-slate-600">
+                      {preset.vibe}
+                    </span>
+                  </div>
+                  <span className="mt-1 truncate text-[11px] font-extrabold text-slate-900">
+                    {preset.name}
                   </span>
-                </div>
-                <span className="mt-1 truncate text-[11px] font-extrabold text-slate-900">
-                  {preset.name}
-                </span>
-                <span className="mt-0.5 line-clamp-1 text-[10px] text-slate-500">
-                  {preset.description}
-                </span>
-              </button>
-            );
-          })}
+                  <span className="mt-0.5 line-clamp-1 text-[10px] text-slate-500">
+                    {preset.description}
+                  </span>
+                </button>
+              );
+            })}
+          </div>
         </div>
       </div>
 
@@ -1293,21 +1422,35 @@ const InfoCardInspector: React.FC<{
 
       <div className="space-y-2 border-t border-slate-200 pt-3">
         <label className="flex items-center justify-between text-xs font-bold text-slate-700">
-          <span>{mode === 'ss-event' ? '注意事項タグを表示' : '活動タグ（ギルドハント等）を表示'}</span>
+          <span>{mode === 'ss-event' ? '注意事項だけを大きく表示' : '活動だけを大きく表示'}</span>
           <input
             type="checkbox"
-            checked={el.showActivities}
-            onChange={(e) => onChange({ showActivities: e.target.checked }, true)}
+            checked={el.tagsOnly ?? false}
+            onChange={(e) => onChange({ tagsOnly: e.target.checked }, true)}
           />
         </label>
-        <label className="flex items-center justify-between text-xs font-bold text-slate-700">
-          <span>ひとことPR枠を表示</span>
-          <input
-            type="checkbox"
-            checked={el.showMessage}
-            onChange={(e) => onChange({ showMessage: e.target.checked }, true)}
-          />
-        </label>
+        {el.tagsOnly ? (
+          <p className="text-xs text-slate-600">募集要項で選択した項目が並びます。</p>
+        ) : (
+          <>
+            <label className="flex items-center justify-between text-xs font-bold text-slate-700">
+              <span>{mode === 'ss-event' ? '注意事項タグを表示' : '活動タグ（ギルドハント等）を表示'}</span>
+              <input
+                type="checkbox"
+                checked={el.showActivities}
+                onChange={(e) => onChange({ showActivities: e.target.checked }, true)}
+              />
+            </label>
+            <label className="flex items-center justify-between text-xs font-bold text-slate-700">
+              <span>ひとことPR枠を表示</span>
+              <input
+                type="checkbox"
+                checked={el.showMessage}
+                onChange={(e) => onChange({ showMessage: e.target.checked }, true)}
+              />
+            </label>
+          </>
+        )}
       </div>
     </div>
   );

@@ -9,6 +9,7 @@ import {
   Image as ImageIcon,
   LayoutGrid,
   Plus,
+  Search,
   Sparkles,
   Trash2,
   Users,
@@ -16,14 +17,18 @@ import {
 } from 'lucide-react';
 import {
   ASPECT_CONFIG,
+  AspectRatio,
   DEFAULT_GUILD_INFO,
   DEFAULT_NEW_YEAR_INFO,
   DEFAULT_SS_EVENT_INFO,
   GuildInfo,
+  InfoCardTheme,
   Project,
   ProjectSummary,
 } from '../types/editor';
 import { TEMPLATES, TemplateDefinition } from '../constants/templates';
+import { DESIGN_THEMES } from '../constants/designThemes';
+import { INFO_CARD_THEME_PRESETS } from '../constants/infoCardThemes';
 import {
   deleteProjectFromDb,
   getAssetsForProject,
@@ -50,8 +55,11 @@ export const HomeView: React.FC<HomeViewProps> = ({ onOpenProject }) => {
   const [savedReady, setSavedReady] = useState(false);
   const [myGuildPreset, setMyGuildPreset] = useState<GuildInfo | null>(null);
   const [filter, setFilter] = useState<
-    'all' | 'poster' | 'recruit' | 'ss-event' | 'new-year' | 'free'
+    'all' | 'poster' | 'recruit' | 'ss-event' | 'new-year' | 'free' | 'collection' | 'scene'
   >('all');
+  const [themeSubFilter, setThemeSubFilter] = useState<'all' | InfoCardTheme>('all');
+  const [ratioFilter, setRatioFilter] = useState<'all' | AspectRatio>('all');
+  const [templateSearch, setTemplateSearch] = useState('');
   const [showGuide, setShowGuide] = useState(false);
   const [toast, setToast] = useState<string | null>(null);
   const [isDraggingProjectFile, setIsDraggingProjectFile] = useState(false);
@@ -281,7 +289,117 @@ export const HomeView: React.FC<HomeViewProps> = ({ onOpenProject }) => {
     await handleImportFileObj(file);
   };
 
-  const filteredTemplates = TEMPLATES.filter((t) => filter === 'all' || t.category === filter);
+  const normalizedQuery = templateSearch.trim().toLowerCase();
+  const filteredTemplates = TEMPLATES.filter((t) => {
+    const matchesCat =
+      filter === 'collection'
+        ? !!t.designTheme
+        : filter === 'scene'
+          ? t.collectionGroup === 'scene'
+          : filter === 'all' || t.category === filter;
+    if (!matchesCat) return false;
+    if (filter === 'collection' && themeSubFilter !== 'all' && t.designTheme !== themeSubFilter) {
+      return false;
+    }
+    if (ratioFilter !== 'all' && t.aspectRatio !== ratioFilter) return false;
+    if (normalizedQuery) {
+      const hay = `${t.name} ${t.description} ${t.tags.join(' ')} ${t.aspectRatio}`.toLowerCase();
+      if (!hay.includes(normalizedQuery)) return false;
+    }
+    return true;
+  });
+
+  const themeGroups = DESIGN_THEMES.map((theme) => {
+    const preset = INFO_CARD_THEME_PRESETS.find((p) => p.id === theme.id);
+    return {
+      id: theme.id,
+      name: preset?.name ?? theme.label,
+      vibe: preset?.vibe ?? '',
+      description: preset?.description ?? '',
+      swatchBg: preset?.swatchBg ?? theme.colors[0],
+      swatchAccent: preset?.swatchAccent ?? theme.colors[2],
+      templates: filteredTemplates.filter((t) => t.designTheme === theme.id),
+    };
+  }).filter((g) => g.templates.length > 0);
+
+  const classicFilteredTemplates = filteredTemplates.filter(
+    (t) => !t.designTheme && t.collectionGroup !== 'scene'
+  );
+  const sceneFilteredTemplates = filteredTemplates.filter((t) => t.collectionGroup === 'scene');
+  const useGroupedThemeView =
+    (filter === 'collection' || (filter === 'all' && !normalizedQuery && ratioFilter === 'all')) &&
+    themeGroups.length > 0;
+
+  const renderTemplateCard = (tpl: TemplateDefinition) => {
+    const thumb = templateThumbs[tpl.id];
+    const cleanTags = tpl.tags.filter((tag) => !/^(16:9|4:5|9:16|1:1)(\s|$)/.test(tag));
+    return (
+      <div
+        key={tpl.id}
+        className="flex flex-col overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm transition hover:border-blue-400 hover:shadow-md"
+      >
+        <div
+          onClick={() => handleStartTemplate(tpl)}
+          role="button"
+          tabIndex={0}
+          onKeyDown={(e) => {
+            if (e.key === 'Enter' || e.key === ' ') {
+              e.preventDefault();
+              handleStartTemplate(tpl);
+            }
+          }}
+          className={`relative flex h-40 cursor-pointer items-center justify-center overflow-hidden p-2.5 ${
+            thumb ? 'bg-slate-900' : `bg-gradient-to-br ${tpl.accentGradient}`
+          }`}
+        >
+          {thumb ? (
+            <img
+              src={thumb}
+              alt={tpl.name}
+              className="max-h-full max-w-full rounded object-contain shadow-md"
+            />
+          ) : (
+            <div className="rounded-lg bg-black/45 px-3 py-1.5 text-xs font-bold text-white">
+              プレビュー準備中...
+            </div>
+          )}
+          <span className="absolute left-2.5 top-2.5 rounded-full bg-slate-950/80 px-2.5 py-0.5 text-[11px] font-bold text-white backdrop-blur-xs">
+            {ASPECT_CONFIG[tpl.aspectRatio].shortLabel}
+          </span>
+          <div className="absolute right-2.5 top-2.5 flex gap-1">
+            {cleanTags.slice(0, 2).map((tag) => (
+              <span
+                key={tag}
+                className="rounded-md bg-white/95 px-2 py-0.5 text-[10px] font-extrabold text-slate-800 shadow-xs"
+              >
+                {tag}
+              </span>
+            ))}
+          </div>
+        </div>
+
+        <div className="flex flex-1 flex-col justify-between p-3.5">
+          <div>
+            <h3
+              onClick={() => handleStartTemplate(tpl)}
+              className="cursor-pointer text-sm font-extrabold text-slate-900 hover:text-blue-600"
+            >
+              {tpl.name}
+            </h3>
+            <p className="mt-1 line-clamp-2 text-xs leading-relaxed text-slate-600">
+              {tpl.description}
+            </p>
+          </div>
+          <button
+            onClick={() => handleStartTemplate(tpl)}
+            className="mt-3 w-full rounded-xl bg-slate-900 px-3.5 py-2 text-xs font-bold text-white transition hover:bg-blue-600"
+          >
+            このテンプレートで作る
+          </button>
+        </div>
+      </div>
+    );
+  };
 
   const formatDate = (ts: number) => {
     const d = new Date(ts);
@@ -405,7 +523,7 @@ export const HomeView: React.FC<HomeViewProps> = ({ onOpenProject }) => {
                 </div>
                 <h3 className="text-lg font-extrabold text-slate-900">メンバー募集カード</h3>
                 <p className="mt-1.5 text-sm leading-relaxed text-slate-600">
-                  透過ガラス・かわいい・ポップ・和風・雑誌風など9種の要項デザインでギルドIDや活動内容を整理！
+                  透過ガラス・かわいい・ポップ・和風・雑誌風など14種の要項デザインでギルドIDや活動内容を整理！
                 </p>
               </div>
               <span className="mt-4 inline-flex items-center text-sm font-bold text-indigo-600 group-hover:translate-x-1 transition">
@@ -618,28 +736,42 @@ export const HomeView: React.FC<HomeViewProps> = ({ onOpenProject }) => {
         {/* テンプレート一覧 */}
         <section className="space-y-4 pb-8">
           <div className="flex flex-wrap items-center justify-between gap-3">
-            <h2 className="flex items-center gap-2 text-lg font-extrabold text-slate-900">
-              <LayoutGrid className="h-5 w-5 text-blue-600" />
-              デザインテンプレートから選ぶ
-            </h2>
+            <div className="flex items-center gap-2">
+              <h2 className="flex items-center gap-2 text-lg font-extrabold text-slate-900">
+                <LayoutGrid className="h-5 w-5 text-blue-600" />
+                デザインテンプレートから選ぶ
+              </h2>
+              <span className="rounded-full bg-blue-50 px-2.5 py-0.5 text-xs font-extrabold text-blue-700">
+                {filteredTemplates.length}件表示 / 全{TEMPLATES.length}種
+              </span>
+            </div>
 
-            <div className="flex flex-wrap gap-1.5 rounded-xl bg-slate-200/70 p-1">
+            <div className="flex flex-wrap gap-1 rounded-xl bg-slate-200/70 p-1">
               {(
                 [
                   { id: 'all', label: 'すべて' },
+                  { id: 'collection', label: '新作5テーマ' },
+                  { id: 'scene', label: 'シーン別・交流' },
                   { id: 'poster', label: '宣伝ポスター' },
                   { id: 'recruit', label: 'メンバー募集' },
                   { id: 'ss-event', label: 'SS集会・撮影会' },
                   { id: 'new-year', label: '🎍 年賀状' },
-                  { id: 'free', label: '白紙' },
+                  { id: 'free', label: '自由加工・白紙' },
                 ] as const
               ).map((tab) => (
                 <button
                   key={tab.id}
-                  onClick={() => setFilter(tab.id)}
-                  className={`rounded-lg px-3 py-1.5 text-xs font-bold transition ${
+                  onClick={() => {
+                    setFilter(tab.id);
+                    if (tab.id !== 'collection') setThemeSubFilter('all');
+                  }}
+                  className={`rounded-lg px-2.5 py-1.5 text-xs font-bold transition ${
                     filter === tab.id
-                      ? 'bg-white text-blue-700 shadow-sm'
+                      ? tab.id === 'collection'
+                        ? 'bg-indigo-600 text-white shadow-sm'
+                        : tab.id === 'scene'
+                          ? 'bg-emerald-600 text-white shadow-sm'
+                          : 'bg-white text-blue-700 shadow-sm'
                       : 'text-slate-600 hover:text-slate-900'
                   }`}
                 >
@@ -649,80 +781,211 @@ export const HomeView: React.FC<HomeViewProps> = ({ onOpenProject }) => {
             </div>
           </div>
 
-          <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
-            {filteredTemplates.map((tpl) => {
-              const thumb = templateThumbs[tpl.id];
-              const cleanTags = tpl.tags.filter(
-                (tag) => !/^(16:9|4:5|9:16|1:1)(\s|$)/.test(tag)
-              );
-              return (
-                <div
-                  key={tpl.id}
-                  className="flex flex-col overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm transition hover:border-blue-400 hover:shadow-md"
+          {/* キーワード検索＆サイズ（縦横比）クイック絞り込みバー */}
+          <div className="flex flex-wrap items-center justify-between gap-2.5 rounded-2xl border border-slate-200/90 bg-white px-3.5 py-2.5 shadow-2xs">
+            <div className="relative min-w-[200px] flex-1">
+              <Search className="pointer-events-none absolute left-2.5 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
+              <input
+                type="text"
+                value={templateSearch}
+                onChange={(e) => setTemplateSearch(e.target.value)}
+                placeholder="テンプレートを雰囲気・用途でさがす（例：ゆめかわ、ゴシック、透過、和風）"
+                aria-label="テンプレートを検索"
+                className="w-full rounded-lg border border-slate-200 bg-slate-50 py-1.5 pl-8 pr-7 text-xs font-medium text-slate-800 placeholder:text-slate-400 focus:border-blue-500 focus:bg-white focus:outline-none"
+              />
+              {templateSearch && (
+                <button
+                  type="button"
+                  onClick={() => setTemplateSearch('')}
+                  aria-label="検索をクリア"
+                  className="absolute right-2 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-700"
                 >
-                  <div
-                    onClick={() => handleStartTemplate(tpl)}
-                    role="button"
-                    tabIndex={0}
-                    onKeyDown={(e) => {
-                      if (e.key === 'Enter' || e.key === ' ') {
-                        e.preventDefault();
-                        handleStartTemplate(tpl);
-                      }
-                    }}
-                    className={`relative flex h-44 cursor-pointer items-center justify-center overflow-hidden p-2.5 ${
-                      thumb ? 'bg-slate-900' : `bg-gradient-to-br ${tpl.accentGradient}`
+                  <X className="h-3.5 w-3.5" />
+                </button>
+              )}
+            </div>
+
+            <div className="flex shrink-0 items-center gap-1.5">
+              <label htmlFor="home-ratio-filter" className="text-[11px] font-bold text-slate-500">
+                サイズ:
+              </label>
+              <select
+                id="home-ratio-filter"
+                value={ratioFilter}
+                onChange={(e) => setRatioFilter(e.target.value as 'all' | AspectRatio)}
+                aria-label="サイズで絞り込む"
+                className="rounded-lg border border-slate-200 bg-slate-50 px-2.5 py-1.5 text-xs font-bold text-slate-700 focus:border-blue-500 focus:bg-white focus:outline-none"
+              >
+                <option value="all">すべてのサイズ</option>
+                <option value="16:9">横長 16:9</option>
+                <option value="4:5">縦長 4:5</option>
+                <option value="9:16">スマホ縦 9:16</option>
+                <option value="1:1">正方形 1:1</option>
+              </select>
+            </div>
+          </div>
+
+          {/* 新作5テーマ選択時のテーマ別クイック絞り込みピル */}
+          {filter === 'collection' && (
+            <div className="flex flex-wrap items-center gap-1.5 rounded-2xl border border-indigo-200/80 bg-indigo-50/50 px-3.5 py-2.5">
+              <span className="mr-1 text-[11px] font-extrabold text-indigo-900">テーマで絞る:</span>
+              <button
+                type="button"
+                onClick={() => setThemeSubFilter('all')}
+                className={`rounded-full px-2.5 py-1 text-[11px] font-bold transition ${
+                  themeSubFilter === 'all'
+                    ? 'bg-indigo-600 text-white shadow-2xs'
+                    : 'bg-white text-slate-700 hover:bg-indigo-100'
+                }`}
+              >
+                全5テーマ (15)
+              </button>
+              {DESIGN_THEMES.map((theme) => {
+                const preset = INFO_CARD_THEME_PRESETS.find((p) => p.id === theme.id);
+                const active = themeSubFilter === theme.id;
+                return (
+                  <button
+                    key={theme.id}
+                    type="button"
+                    onClick={() => setThemeSubFilter(theme.id)}
+                    className={`inline-flex items-center gap-1.5 rounded-full border px-2.5 py-1 text-[11px] font-bold transition ${
+                      active
+                        ? 'border-indigo-600 bg-indigo-600 text-white shadow-2xs'
+                        : 'border-slate-200 bg-white text-slate-700 hover:border-indigo-300'
                     }`}
                   >
-                    {thumb ? (
-                      <img
-                        src={thumb}
-                        alt={tpl.name}
-                        className="max-h-full max-w-full rounded object-contain shadow-md"
-                      />
-                    ) : (
-                      <div className="rounded-lg bg-black/45 px-3 py-1.5 text-xs font-bold text-white">
-                        プレビュー準備中...
-                      </div>
-                    )}
-                    <span className="absolute left-2.5 top-2.5 rounded-full bg-slate-950/80 px-2.5 py-0.5 text-[11px] font-bold text-white backdrop-blur-xs">
-                      {ASPECT_CONFIG[tpl.aspectRatio].shortLabel}
-                    </span>
-                    <div className="absolute right-2.5 top-2.5 flex gap-1">
-                      {cleanTags.slice(0, 2).map((tag) => (
-                        <span
-                          key={tag}
-                          className="rounded-md bg-white/95 px-2 py-0.5 text-[10px] font-extrabold text-slate-800 shadow-xs"
-                        >
-                          {tag}
-                        </span>
-                      ))}
-                    </div>
-                  </div>
+                    <span
+                      className="h-2.5 w-2.5 rounded-full border border-slate-300/80"
+                      style={{
+                        background: `linear-gradient(135deg, ${preset?.swatchBg ?? theme.colors[0]} 50%, ${preset?.swatchAccent ?? theme.colors[2]} 50%)`,
+                      }}
+                    />
+                    {preset?.name ?? theme.label}
+                  </button>
+                );
+              })}
+            </div>
+          )}
 
-                  <div className="flex flex-1 flex-col justify-between p-4">
+          {filteredTemplates.length === 0 ? (
+            <div className="rounded-2xl border border-dashed border-slate-300 bg-white p-8 text-center">
+              <p className="text-sm font-bold text-slate-700">
+                条件に一致するテンプレートが見つかりませんでした
+              </p>
+              <button
+                type="button"
+                onClick={() => {
+                  setFilter('all');
+                  setThemeSubFilter('all');
+                  setRatioFilter('all');
+                  setTemplateSearch('');
+                }}
+                className="mt-3 rounded-lg bg-blue-600 px-4 py-2 text-xs font-extrabold text-white hover:bg-blue-700"
+              >
+                絞り込みをリセット
+              </button>
+            </div>
+          ) : useGroupedThemeView ? (
+            <div className="space-y-8">
+              {/* すべてタブ時：1. 定番・イベント系テンプレート */}
+              {filter === 'all' && classicFilteredTemplates.length > 0 && (
+                <div className="space-y-3">
+                  <div className="flex items-center justify-between">
+                    <h3 className="text-sm font-extrabold text-slate-800">
+                      ⭐ 定番・イベントテンプレート（{classicFilteredTemplates.length}種）
+                    </h3>
+                  </div>
+                  <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+                    {classicFilteredTemplates.map(renderTemplateCard)}
+                  </div>
+                </div>
+              )}
+
+              {/* すべてタブ時：2. シーン別・交流レイアウト（20種） */}
+              {filter === 'all' && sceneFilteredTemplates.length > 0 && (
+                <div className="space-y-3 border-t border-slate-200 pt-5">
+                  <div className="flex flex-wrap items-center justify-between gap-2">
                     <div>
-                      <h3
-                        onClick={() => handleStartTemplate(tpl)}
-                        className="cursor-pointer text-sm font-extrabold text-slate-900 hover:text-blue-600"
-                      >
-                        {tpl.name}
+                      <h3 className="text-base font-extrabold text-emerald-950">
+                        📸 シーン別・交流レイアウト（全{sceneFilteredTemplates.length}種）
                       </h3>
-                      <p className="mt-1 text-xs leading-relaxed text-slate-600">
-                        {tpl.description}
+                      <p className="text-xs text-slate-500">
+                        入団前Q&amp;A・夜の進行表・撮影のしおり・フレンド名刺・周年記念・横撮り縦ポスター・コーデ解説など用途特化デザイン。
                       </p>
                     </div>
                     <button
-                      onClick={() => handleStartTemplate(tpl)}
-                      className="mt-3.5 w-full rounded-xl bg-slate-900 px-4 py-2.5 text-sm font-bold text-white transition hover:bg-blue-600"
+                      type="button"
+                      onClick={() => setFilter('scene')}
+                      className="rounded-lg border border-emerald-200 bg-emerald-50 px-3 py-1.5 text-xs font-extrabold text-emerald-800 hover:bg-emerald-100"
                     >
-                      このテンプレートで作る
+                      シーン別だけ表示 →
                     </button>
                   </div>
+                  <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+                    {sceneFilteredTemplates.map(renderTemplateCard)}
+                  </div>
                 </div>
-              );
-            })}
-          </div>
+              )}
+
+              {/* 新作5テーマ：テーマごとに「ギルド募集(4:5) / SS集会(9:16) / 自由加工(1:1)」の3枚1行でスッキリ整理 */}
+              <div className="space-y-5">
+                {filter === 'all' && (
+                  <div className="flex flex-wrap items-center justify-between gap-2 border-t border-slate-200 pt-5">
+                    <div>
+                      <h3 className="text-base font-extrabold text-indigo-950">
+                        ✨ 新作5テーマ コレクション（全15種：各テーマ3サイズ）
+                      </h3>
+                      <p className="text-xs text-slate-500">
+                        テーマごとに「ギルド募集（4:5）」「SS集会（9:16）」「自由加工（1:1）」の3種類をそろえています。
+                      </p>
+                    </div>
+                    <button
+                      type="button"
+                      onClick={() => setFilter('collection')}
+                      className="rounded-lg border border-indigo-200 bg-indigo-50 px-3 py-1.5 text-xs font-extrabold text-indigo-700 hover:bg-indigo-100"
+                    >
+                      テーマ別に絞り込む →
+                    </button>
+                  </div>
+                )}
+
+                {themeGroups.map((group) => (
+                  <div
+                    key={group.id}
+                    className="space-y-3 rounded-2xl border border-slate-200/80 bg-white/75 p-4 shadow-2xs"
+                  >
+                    <div className="flex flex-wrap items-center justify-between gap-2">
+                      <div className="flex items-center gap-2">
+                        <span
+                          className="h-5 w-5 shrink-0 rounded-full border border-slate-300 shadow-2xs"
+                          style={{
+                            background: `linear-gradient(135deg, ${group.swatchBg} 50%, ${group.swatchAccent} 50%)`,
+                          }}
+                        />
+                        <span className="text-sm font-extrabold text-slate-900">{group.name}</span>
+                        <span className="rounded-full bg-slate-100 px-2 py-0.5 text-[10px] font-extrabold text-slate-600">
+                          {group.vibe}
+                        </span>
+                        <span className="hidden text-xs text-slate-500 sm:inline">
+                          — {group.description}
+                        </span>
+                      </div>
+                      <span className="text-[11px] font-bold text-slate-400">
+                        4:5 募集 ／ 9:16 SS集会 ／ 1:1 自由加工
+                      </span>
+                    </div>
+                    <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+                      {group.templates.map(renderTemplateCard)}
+                    </div>
+                  </div>
+                ))}
+              </div>
+            </div>
+          ) : (
+            <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+              {filteredTemplates.map(renderTemplateCard)}
+            </div>
+          )}
         </section>
       </main>
 

@@ -110,3 +110,5 @@ Cinzel, Dela Gothic One, DotGothic16, Hachi Maru Pop, Hina Mincho, Kaisei Decol,
 Kiwi Maru, Klee One, M PLUS Rounded 1c, Mochiy Pop One, Montserrat, Noto Sans JP,
 Orbitron, Potta One, Rampart One, Reggae One, RocknRoll One, Shippori Mincho,
 Train One, Yomogi, Yuji Boku, Yuji Syuku, Zen Kaku Gothic New, Zen Old Mincho.
+
+Zen Maru Gothic, Darumadrop One, Cherry Bomb One, Kaisei Tokumin, IM Fell English, Uncial Antiqua, Stick, Silkscreen, Audiowide, Shippori Antique B1, Cormorant Garamond, UnifrakturMaguntia, Zen Kurenaido, Yuji Mai, Caveat.

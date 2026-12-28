@@ -1,3 +1,4 @@
+import { DESIGN_THEMES, createThemeOrnament } from '../constants/designThemes';
 import React, { useRef, useState } from 'react';
 import {
   Award,
@@ -521,7 +522,7 @@ export const LeftToolRail: React.FC<LeftToolRailProps> = ({
             <div>
               <h3 className="text-sm font-extrabold text-slate-900">文字を追加する</h3>
               <p className="mt-0.5 text-xs text-slate-500">
-                追加したあと、右側のパネルで24種類のデザイン書体や質感・フチ・光を自由に変えられます。
+                追加したあと、右側のパネルで39種類のデザイン書体や質感・フチ・光を自由に変えられます。
               </p>
             </div>
 
@@ -979,7 +980,50 @@ export const LeftToolRail: React.FC<LeftToolRailProps> = ({
             )}
 
             {(badgeFilter === 'all' || badgeFilter === 'decor') && (
-              <div className="space-y-2 border-t border-slate-200 pt-3">
+              <div className="space-y-3 border-t border-slate-200 pt-3">
+                <div className="space-y-2 rounded-xl border border-indigo-200/80 bg-indigo-50/50 p-2.5">
+                  <p className="text-xs font-extrabold text-indigo-900">
+                    ✨ 新作5テーマ装飾パーツ（5種）
+                  </p>
+                  <div className="grid grid-cols-2 gap-1.5">
+                    {DESIGN_THEMES.map((theme) => {
+                      const iconMap: Record<string, string> = {
+                        'satin-bow': '🎀',
+                        'wax-seal': '🕯',
+                        'chrome-star': '✦',
+                        'gothic-rose': '🥀',
+                        'leaf-sprig': '🌿',
+                      };
+                      return (
+                        <button
+                          key={theme.id}
+                          type="button"
+                          onClick={() => {
+                            const size = Math.round(Math.min(project.width, project.height) * 0.2);
+                            addElement(
+                              createThemeOrnament(
+                                theme,
+                                (project.width - size) / 2,
+                                (project.height - size) / 2,
+                                size
+                              )
+                            );
+                          }}
+                          className="flex items-center gap-1.5 rounded-lg border border-indigo-200/70 bg-white px-2 py-2 text-left text-[11px] font-bold text-slate-800 shadow-2xs transition hover:border-indigo-400 hover:bg-indigo-50/40"
+                        >
+                          <span
+                            className="h-2.5 w-2.5 shrink-0 rounded-full border border-slate-300"
+                            style={{ backgroundColor: theme.colors[2] }}
+                          />
+                          <span className="truncate">
+                            {iconMap[theme.ornament] ?? '✨'} {theme.label}
+                          </span>
+                        </button>
+                      );
+                    })}
+                  </div>
+                </div>
+
                 <p className="text-xs font-extrabold text-slate-700">装飾パーツ・枠線</p>
               <div className="grid grid-cols-2 gap-2">
                 <button

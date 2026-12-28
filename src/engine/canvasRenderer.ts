@@ -1,3 +1,7 @@
+import { DESIGN_THEMES } from '../constants/designThemes';
+import { THEME_FILTERS } from '../constants/themeFilters';
+import { buildThemeFrame, drawThemeCard, drawThemeOrnament, drawWindowBar } from './themeArtwork';
+import { drawThemeTint, getThemePhoto } from './themePhoto';
 import {
   BadgeElement,
   BackgroundConfig,
@@ -20,7 +24,7 @@ export type LoadedImageMap = Record<string, HTMLImageElement>;
 
 function drawCoverImage(
   ctx: CanvasRenderingContext2D,
-  img: HTMLImageElement,
+  img: HTMLImageElement | HTMLCanvasElement,
   x: number,
   y: number,
   w: number,
@@ -29,7 +33,9 @@ function drawCoverImage(
   offsetX: number,
   offsetY: number
 ) {
-  const imgRatio = img.naturalWidth / Math.max(1, img.naturalHeight);
+  const imgRatio = img instanceof HTMLCanvasElement
+    ? img.width / Math.max(1, img.height)
+    : img.naturalWidth / Math.max(1, img.naturalHeight);
   const boxRatio = w / Math.max(1, h);
   let drawW = w;
   let drawH = h;
@@ -249,6 +255,7 @@ function drawImageElement(
 
   // クリップ形状を作成
   const buildClipPath = () => {
+    if (buildThemeFrame(ctx, el.frameStyle, width, height)) return;
     if (el.frameStyle === 'circle') {
       ctx.beginPath();
       ctx.ellipse(width / 2, height / 2, width / 2, height / 2, 0, 0, Math.PI * 2);
@@ -303,6 +310,10 @@ function drawImageElement(
     ctx.lineWidth = el.borderWidth;
     ctx.strokeStyle = el.borderColor;
     ctx.stroke();
+  }
+
+  if (el.frameStyle === 'pixel-window') {
+    drawWindowBar(ctx, width, height, el.borderColor);
   }
 
   // RPG風コーナー飾り
@@ -367,6 +378,15 @@ function getPhotoFilterCss(preset: ImageElement['photoFilter'], intensity = 1): 
   const k = Math.max(0, Math.min(1, intensity));
   if (k <= 0.01) return '';
   const lerp = (base: number, target: number) => Math.round(base + (target - base) * k);
+  const spec = preset && THEME_FILTERS[preset];
+  if (spec) {
+    return [
+      `brightness(${lerp(100, spec.brightness)}%)`,
+      `contrast(${lerp(100, spec.contrast)}%)`,
+      `saturate(${lerp(100, spec.saturation)}%)`,
+      `sepia(${lerp(0, spec.sepia)}%)`,
+    ].join(' ');
+  }
   switch (preset) {
     case 'clear-blue':
       return `brightness(${lerp(100, 106)}%) contrast(${lerp(100, 104)}%) saturate(${lerp(100, 112)}%)`;
@@ -420,8 +440,10 @@ function drawImageOrPlaceholder(
     if ((el.saturation ?? 100) !== 100) filters.push(`saturate(${el.saturation}%)`);
     if (el.blur > 0) filters.push(`blur(${el.blur}px)`);
     if (filters.length > 0) ctx.filter = filters.join(' ');
-    drawCoverImage(ctx, img, x, y, w, h, el.cropZoom, el.cropX, el.cropY);
+    drawCoverImage(ctx, getThemePhoto(img, pf, intensity), x, y, w, h, el.cropZoom, el.cropX, el.cropY);
     ctx.restore();
+
+    drawThemeTint(ctx, pf, intensity, x, y, w, h);
 
     // プリセット固有の多層カラーグレーディング＆発光演出（強度スライダー対応）
     if (pf !== 'none' && intensity > 0.01) {
@@ -505,7 +527,7 @@ function drawImageOrPlaceholder(
 
     // 光のにじみ（ソフトブルーム：プリセット既定＋手動スライダー合算）
     const presetBloom =
-      pf === 'dreamy-glow'
+      pf === 'dreamy-glow' || pf === 'marshmallow'
         ? 0.28 * intensity
         : pf === 'clear-blue'
           ? 0.2 * intensity
@@ -524,7 +546,7 @@ function drawImageOrPlaceholder(
 
     // 周辺を暗く（ビネット：プリセット既定＋手動スライダー合算）
     const presetVig =
-      pf === 'moonlight'
+      pf === 'moonlight' || pf === 'crt'
         ? 0.42 * intensity
         : pf === 'dreamy-glow' || pf === 'anime-poster' || pf === 'cinematic' || pf === 'mono'
           ? 0.26 * intensity
@@ -549,7 +571,9 @@ function drawImageOrPlaceholder(
 
     // フィルム粒子（アナロググレイン：プリセット既定＋手動スライダー合算）
     const presetGrain =
-      pf === 'film-fade' ? 0.14 * intensity : pf === 'mono' ? 0.11 * intensity : 0;
+      pf === 'film-fade' || pf === 'old-map' || pf === 'digicam'
+        ? 0.14 * intensity
+        : pf === 'mono' ? 0.11 * intensity : 0;
     const totalGrain = Math.min(0.32, presetGrain + (el.grain ?? 0) / 360);
     if (totalGrain > 0.01) {
       ctx.save();
@@ -704,7 +728,9 @@ function drawInfoCardElement(
   ctx.save();
 
   // 1. テーマごとのカード本体・背景装飾
-  if (theme === 'transparent-overlay') {
+  if (DESIGN_THEMES.some((t) => t.id === theme)) {
+    drawThemeCard(ctx, el);
+  } else if (theme === 'transparent-overlay') {
     // 全面スクショの上に直接重ねるための繊細な透過ボックス
     if (el.bgOpacity > 0) {
       drawRoundedRectPath(ctx, 0, 0, width, height, el.borderRadius);
@@ -1107,6 +1133,44 @@ function drawInfoCardElement(
     clearTextShadow();
   }
 
+  // 活動メニューと撮影のしおりはフォームの選択順をそのまま使う
+  if (el.tagsOnly) {
+    const entries = mode === 'ss-event' ? ssEventInfo.notes : guildInfo.activities;
+    if (entries.length > 0) {
+      const columns = mode === 'guild' && entries.length > 1 ? 2 : 1;
+      const cellWidth = Math.max(1, (width - 2 * pad) / columns);
+      const cellHeight = Math.max(1, (height - pad - cursorY) / Math.ceil(entries.length / columns));
+      const size = Math.min(el.fontSize, cellHeight * 0.64, cellWidth / 4);
+      ctx.beginPath();
+      ctx.rect(0, 0, width, height);
+      ctx.clip();
+      ctx.textBaseline = 'middle';
+      ctx.textAlign = 'left';
+      ctx.font = `700 ${size}px "${el.fontFamily}", sans-serif`;
+      entries.forEach((entry, i) => {
+        const x = contentLeft + (i % columns) * cellWidth;
+        const y = cursorY + (Math.floor(i / columns) + 0.5) * cellHeight;
+        ctx.fillStyle = el.accentColor;
+        if (mode === 'guild') {
+          drawRoundedRectPath(ctx, x + 5, y - size * 0.46, size * 0.92, size * 0.92, size / 5);
+          ctx.fill();
+          ctx.fillStyle = el.bgColor;
+          ctx.textAlign = 'center';
+          ctx.fillText(String(i + 1), x + 5 + size * 0.46, y, size * 0.65);
+          ctx.textAlign = 'left';
+        } else {
+          ctx.beginPath();
+          ctx.arc(x + size * 0.52, y, size * 0.17, 0, Math.PI * 2);
+          ctx.fill();
+        }
+        ctx.fillStyle = el.textColor;
+        ctx.fillText(entry, x + size * 1.45, y, Math.max(1, cellWidth - size * 1.8));
+      });
+    }
+    ctx.restore();
+    return;
+  }
+
   // 3. 項目行の描画
   const rows = el.syncWithGuildInfo
     ? mode === 'ss-event'
@@ -1429,11 +1493,22 @@ export function drawBadgeElement(ctx: CanvasRenderingContext2D, el: BadgeElement
   if (lines.length <= 1) {
     ctx.fillText(el.text || '', width / 2, textCenterY, textMaxW);
   } else {
-    const lineH = Math.round(el.fontSize * 1.18);
+    // 複数行の進行表・年賀メッセージは枠の高さに合わせて縮小
+    const fit = el.textTemplate === '{{schedule}}' || el.textTemplate === '{{nyMessage}}';
+    const size = fit ? Math.min(el.fontSize, height / (lines.length * 1.18)) : el.fontSize;
+    if (fit) ctx.font = `700 ${size}px "${el.fontFamily}", "M PLUS Rounded 1c", sans-serif`;
+    const lineH = Math.round(size * 1.18);
     const totalH = (lines.length - 1) * lineH;
     const startY = textCenterY - totalH / 2;
+    // 進行表は最長行を基準に時刻の左端を揃える
+    let lineX = width / 2;
+    if (el.textTemplate === '{{schedule}}') {
+      const longest = lines.reduce((max, line) => Math.max(max, ctx.measureText(line).width), 0);
+      ctx.textAlign = 'left';
+      lineX -= Math.min(textMaxW, longest) / 2;
+    }
     lines.forEach((line, idx) => {
-      ctx.fillText(line, width / 2, startY + idx * lineH, textMaxW);
+      ctx.fillText(line, lineX, startY + idx * lineH, textMaxW);
     });
   }
 
@@ -1460,7 +1535,9 @@ function drawShapeElement(ctx: CanvasRenderingContext2D, el: ShapeElement) {
   const { width, height } = el;
   ctx.save();
 
-  if (el.shapeKind === 'rect') {
+  if (DESIGN_THEMES.some((t) => t.ornament === el.shapeKind)) {
+    drawThemeOrnament(ctx, el);
+  } else if (el.shapeKind === 'rect') {
     drawRoundedRectPath(ctx, 0, 0, width, height, el.borderRadius);
     if (el.fillOpacity > 0) {
       ctx.fillStyle = hexToRgba(el.fillColor, el.fillOpacity);

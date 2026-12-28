@@ -2,6 +2,7 @@ import React, { useEffect, useState } from 'react';
 import { BookmarkCheck, BookmarkPlus, Camera, Check, Palette, PlusCircle, Users } from 'lucide-react';
 import { SS_EVENT_NOTES, STAR_RESONANCE_ACTIVITIES } from '../constants/badges';
 import { INFO_CARD_THEME_PRESETS, InfoCardThemePreset } from '../constants/infoCardThemes';
+import { DESIGN_THEMES } from '../constants/designThemes';
 import { useEditorStore } from '../store/useEditorStore';
 import { loadMyGuildPreset, saveMyGuildPreset } from '../storage/projectDb';
 import { DEFAULT_SS_EVENT_INFO, InfoCardElement } from '../types/editor';
@@ -14,6 +15,15 @@ export const GuildInfoForm: React.FC = () => {
   );
   const [hasPreset, setHasPreset] = useState(false);
   const [feedback, setFeedback] = useState<string | null>(null);
+  const [cardThemeTab, setCardThemeTab] = useState<'all' | 'classic' | 'theme'>('all');
+  const designThemeIds = new Set(DESIGN_THEMES.map((t) => t.id));
+  const visibleCardThemes = INFO_CARD_THEME_PRESETS.filter((p) =>
+    cardThemeTab === 'all'
+      ? true
+      : cardThemeTab === 'theme'
+        ? designThemeIds.has(p.id)
+        : !designThemeIds.has(p.id)
+  );
 
   useEffect(() => {
     loadMyGuildPreset().then((p) => setHasPreset(Boolean(p)));
@@ -153,43 +163,65 @@ export const GuildInfoForm: React.FC = () => {
         </button>
       </div>
 
-      {/* ワンクリック カードデザイン切替（8種類） */}
+      {/* ワンクリック カードデザイン切替（14種類・分類＋スクロール枠でコンパクト表示） */}
       <div className="space-y-2 rounded-xl border border-slate-200 bg-slate-50/80 p-2.5">
         <div className="flex items-center gap-1.5 text-xs font-extrabold text-slate-800">
           <Palette className="h-3.5 w-3.5 text-blue-600" />
-          <span>要項カードのデザイン（9種類・透過対応）</span>
+          <span>要項カードのデザイン（14種類・透過対応）</span>
         </div>
-        <div className="grid grid-cols-2 gap-1.5">
-          {INFO_CARD_THEME_PRESETS.map((preset) => {
-            const isActive = existingCard?.theme === preset.id;
-            return (
-              <button
-                key={preset.id}
-                type="button"
-                onClick={() => handleSelectCardDesign(preset)}
-                className={`flex flex-col rounded-lg border p-2 text-left transition ${
-                  isActive
-                    ? 'border-blue-600 bg-blue-50 ring-1 ring-blue-500'
-                    : 'border-slate-200 bg-white hover:border-blue-400'
-                }`}
-              >
-                <div className="flex items-center gap-1.5">
-                  <span
-                    className="h-3.5 w-3.5 shrink-0 rounded-full border border-slate-300"
-                    style={{
-                      background: `linear-gradient(135deg, ${preset.swatchBg} 50%, ${preset.swatchAccent} 50%)`,
-                    }}
-                  />
-                  <span className="truncate text-[10px] font-extrabold text-slate-500">
-                    {preset.vibe}
+        <div className="grid grid-cols-3 gap-1 rounded-lg bg-slate-200/70 p-0.5 text-[10px] font-bold">
+          {(
+            [
+              { id: 'all', label: `すべて(${INFO_CARD_THEME_PRESETS.length})` },
+              { id: 'classic', label: '定番・透過(9)' },
+              { id: 'theme', label: '新作テーマ(5)' },
+            ] as const
+          ).map((t) => (
+            <button
+              key={t.id}
+              type="button"
+              onClick={() => setCardThemeTab(t.id)}
+              className={`whitespace-nowrap rounded-md py-1 transition ${
+                cardThemeTab === t.id ? 'bg-white text-blue-700 shadow-2xs' : 'text-slate-600'
+              }`}
+            >
+              {t.label}
+            </button>
+          ))}
+        </div>
+        <div className="max-h-[216px] overflow-y-auto pr-1">
+          <div className="grid grid-cols-2 gap-1.5">
+            {visibleCardThemes.map((preset) => {
+              const isActive = existingCard?.theme === preset.id;
+              return (
+                <button
+                  key={preset.id}
+                  type="button"
+                  onClick={() => handleSelectCardDesign(preset)}
+                  className={`flex flex-col rounded-lg border p-2 text-left transition ${
+                    isActive
+                      ? 'border-blue-600 bg-blue-50 ring-1 ring-blue-500'
+                      : 'border-slate-200 bg-white hover:border-blue-400'
+                  }`}
+                >
+                  <div className="flex items-center gap-1.5">
+                    <span
+                      className="h-3.5 w-3.5 shrink-0 rounded-full border border-slate-300"
+                      style={{
+                        background: `linear-gradient(135deg, ${preset.swatchBg} 50%, ${preset.swatchAccent} 50%)`,
+                      }}
+                    />
+                    <span className="truncate text-[10px] font-extrabold text-slate-500">
+                      {preset.vibe}
+                    </span>
+                  </div>
+                  <span className="mt-0.5 truncate text-[11px] font-extrabold text-slate-800">
+                    {preset.name}
                   </span>
-                </div>
-                <span className="mt-0.5 truncate text-[11px] font-extrabold text-slate-800">
-                  {preset.name}
-                </span>
-              </button>
-            );
-          })}
+                </button>
+              );
+            })}
+          </div>
         </div>
 
         {/* カードの色を自由にカスタマイズ（常時表示） */}

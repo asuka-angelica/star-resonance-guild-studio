@@ -1,3 +1,9 @@
+import { DESIGN_THEMES, createThemeOrnament } from './designThemes';
+import { INFO_CARD_THEME_PRESETS } from './infoCardThemes';
+import { photoStories } from './photoStories';
+import { portraitTemplates } from './portraitTemplates';
+import { occasionTemplates } from './occasionTemplates';
+import { communityTemplates } from './communityTemplates';
 import {
   ASPECT_CONFIG,
   AspectRatio,
@@ -6,6 +12,7 @@ import {
   DEFAULT_NEW_YEAR_INFO,
   DEFAULT_SS_EVENT_INFO,
   GuildInfo,
+  InfoCardTheme,
   NewYearInfo,
   Project,
   SsEventInfo,
@@ -14,6 +21,8 @@ import {
 export interface TemplateDefinition {
   id: string;
   name: string;
+  designTheme?: InfoCardTheme;
+  collectionGroup?: 'scene';
   category: 'poster' | 'recruit' | 'ss-event' | 'new-year' | 'free';
   aspectRatio: AspectRatio;
   description: string;
@@ -79,6 +88,160 @@ export function createBaseText(
     align: 'center',
     ...overrides,
   };
+}
+
+function buildDesignTemplates(): TemplateDefinition[] {
+  return DESIGN_THEMES.flatMap((theme) => {
+    const preset = INFO_CARD_THEME_PRESETS.find((p) => p.id === theme.id)!;
+    const [from, to, ink, edge] = theme.colors;
+    const modes = ['recruit', 'ss-event', 'free'] as const;
+    return modes.map((category, index): TemplateDefinition => {
+      const event = category === 'ss-event';
+      const free = category === 'free';
+      const mode = free ? '自由加工' : event ? 'SS集会' : 'ギルド募集';
+      const aspectRatio = free ? '1:1' : event ? '9:16' : '4:5';
+      const { width, height } = ASPECT_CONFIG[aspectRatio];
+      return {
+        id: `${category}-${theme.id}`,
+        name: `${preset.name}・${mode}`,
+        category,
+        designTheme: theme.id,
+        aspectRatio,
+        description: `${preset.description}を使った${mode}デザイン`,
+        accentGradient: theme.gradient,
+        tags: [mode, aspectRatio, preset.vibe],
+        buildProject: (info = DEFAULT_GUILD_INFO, ss = DEFAULT_SS_EVENT_INFO) => {
+          const now = Date.now();
+          const title = event ? ss.eventTitle : info.guildName;
+          const elements: CanvasElement[] = [];
+          const journal = theme.id === 'botanical-journey';
+          const digital = theme.id === 'digital-pop';
+          const photoHeight = free ? 950 : event ? 816 : 528;
+          const photoY = free ? 65 : event ? 215 : 164;
+          elements.push({
+            id: uid('img'),
+            type: 'image',
+            label: 'メインスクショ',
+            assetId: '',
+            placeholderLabel: 'スクショを追加',
+            x: 54,
+            y: photoY,
+            width: width - 108,
+            height: photoHeight,
+            rotation: journal ? -1.5 : digital ? -2 : 0,
+            opacity: 1,
+            visible: true,
+            locked: false,
+            frameStyle: theme.id === 'sugar-dream' && !free ? 'rounded' : theme.frame,
+            borderRadius: theme.id === 'sugar-dream' ? 100 : 24,
+            borderColor: digital ? edge : ink,
+            borderWidth: 8,
+            shadowEnabled: true,
+            cropX: 0,
+            cropY: 0,
+            cropZoom: 1,
+            brightness: 100,
+            contrast: 100,
+            blur: 0,
+            photoFilter: theme.filters[index],
+            filterIntensity: 75,
+          });
+          // 旅の記録の自由加工は、2枚目を小さな記念写真として重ねる
+          const mainPhoto = elements[0];
+          if (journal && free && mainPhoto.type === 'image') {
+            elements.push({
+              ...mainPhoto,
+              id: uid('img'),
+              label: 'サブスクショ',
+              placeholderLabel: '2枚目のスクショ',
+              x: 618,
+              y: 690,
+              width: 396,
+              height: 312,
+              rotation: 7,
+              frameStyle: 'polaroid',
+              borderColor: '#ffffff',
+              photoFilter: 'honey-tea',
+            });
+          }
+          if (!free) {
+            elements.push(createBaseText({
+              label: event ? 'イベント名' : 'ギルド名',
+              text: title,
+              textTemplate: event ? '{{eventTitle}}' : '{{guildName}}',
+              x: 54,
+              y: event ? 42 : 20,
+              width: width - 108,
+              height: event ? 148 : 120,
+              fontSize: Math.min(event ? 74 : 90, Math.floor(920 / Math.max(1, Array.from(title).length))),
+              fontFamily: theme.font,
+              fontWeight: theme.id === 'quest-board' || journal ? 700 : 400,
+              rotation: digital || theme.id === 'sugar-dream' ? -2 : 0,
+              align: journal ? 'left' : 'center',
+              color: ink,
+              textTexture: theme.texture,
+              innerStrokeColor: edge,
+              innerStrokeWidth: theme.id === 'sugar-dream' ? 10 : 5,
+              shadowEnabled: false,
+            }));
+            const cardY = photoY + photoHeight + 32;
+            elements.push({
+              id: uid('card'),
+              type: 'infocard',
+              label: event ? '撮影会要項' : '募集要項',
+              title: event ? 'SS集会のご案内' : 'ギルドメンバー募集',
+              cardMode: event ? 'ss-event' : 'guild',
+              x: 54,
+              y: cardY,
+              width: width - 108,
+              height: height - cardY - 46,
+              rotation: 0,
+              opacity: 1,
+              visible: true,
+              locked: false,
+              syncWithGuildInfo: true,
+              showActivities: true,
+              showMessage: true,
+              customRows: [],
+              fontSize: event ? 27 : 24,
+              ...preset.patch,
+            });
+          }
+          const ornamentX = journal ? 36 : 892;
+          elements.push(createThemeOrnament(theme, ornamentX, photoY + photoHeight - 112, 146));
+          if (free) elements.push(createThemeOrnament(theme, 26, 18, 136));
+          return {
+            id: uid('proj'),
+            name: free ? preset.name : `${title} ${mode}`,
+            purpose: event ? 'ss-event' : 'guild',
+            aspectRatio,
+            width,
+            height,
+            guildInfo: { ...info },
+            ssEventInfo: event ? { ...ss } : undefined,
+            createdAt: now,
+            updatedAt: now,
+            background: {
+              type: 'gradient',
+              color: from,
+              gradientFrom: from,
+              gradientTo: to,
+              gradientAngle: 145,
+              imageZoom: 1,
+              imageOffsetX: 0,
+              imageOffsetY: 0,
+              imageBlur: 0,
+              imageBrightness: 100,
+              overlayType: 'none',
+              overlayColor: '#000000',
+              overlayOpacity: 0,
+            },
+            elements,
+          };
+        },
+      };
+    });
+  });
 }
 
 export const TEMPLATES: TemplateDefinition[] = [
@@ -3376,6 +3539,13 @@ export const TEMPLATES: TemplateDefinition[] = [
     },
   },
 
+  ...buildDesignTemplates(),
+  ...[
+    ...photoStories(createBaseText),
+    ...portraitTemplates(createBaseText),
+    ...occasionTemplates(createBaseText),
+    ...communityTemplates(createBaseText),
+  ].map((t) => ({ ...t, collectionGroup: 'scene' as const })),
   {
     id: 'blank-free',
     name: '白紙から自由に作る',

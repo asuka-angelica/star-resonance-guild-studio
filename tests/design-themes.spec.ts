@@ -1,0 +1,62 @@
+import { expect, test } from '@playwright/test';
+import { TEMPLATES } from '../src/constants/templates';
+import { DESIGN_THEMES } from '../src/constants/designThemes';
+import { INFO_CARD_THEME_PRESETS } from '../src/constants/infoCardThemes';
+import { PHOTO_FILTER_OPTIONS } from '../src/constants/photoFilters';
+import { THEME_FILTERS } from '../src/constants/themeFilters';
+import { FONT_OPTIONS } from '../src/constants/fonts';
+import { DEFAULT_GUILD_INFO, DEFAULT_SS_EVENT_INFO } from '../src/types/editor';
+
+test('新作5テーマの15テンプレートに素材や固定の活動条件を含めない', () => {
+  expect(new Set(TEMPLATES.map((t) => t.id)).size).toBe(TEMPLATES.length);
+  expect(TEMPLATES.at(-1)?.id).toBe('blank-free');
+  expect(new Set(FONT_OPTIONS.map((f) => f.family)).size).toBe(39);
+  expect(new Set(PHOTO_FILTER_OPTIONS.map((f) => f.id)).size).toBe(28);
+  expect(new Set(INFO_CARD_THEME_PRESETS.map((p) => p.id)).size).toBe(14);
+  const guild = { ...DEFAULT_GUILD_INFO, guildName: '動作確認', activities: [] };
+  const ss = { ...DEFAULT_SS_EVENT_INFO, eventTitle: '夜の撮影会' };
+  const collection = TEMPLATES.filter((t) => t.designTheme);
+  expect(collection).toHaveLength(15);
+  for (const theme of DESIGN_THEMES) {
+    const variants = collection.filter((t) => t.designTheme === theme.id);
+    expect(variants.map((t) => t.category)).toEqual(['recruit', 'ss-event', 'free']);
+    for (const tpl of variants) {
+      const project = tpl.buildProject(guild, ss);
+      const card = project.elements.find((el) => el.type === 'infocard');
+      const title = project.elements.find((el) => el.type === 'text');
+      const photos = project.elements.filter((el) => el.type === 'image');
+      expect(photos.length).toBeGreaterThan(0);
+      for (const photo of photos) {
+        expect(photo.assetId).toBe('');
+        expect(THEME_FILTERS[photo.photoFilter!]).toBeDefined();
+      }
+      expect(project.guildInfo.activities).toEqual([]);
+      if (tpl.category === 'free') {
+        expect(card).toBeUndefined();
+        expect(title).toBeUndefined();
+      } else {
+        expect(card?.theme).toBe(theme.id);
+        expect(card?.cardMode).toBe(project.purpose);
+        expect(title?.text).toBe(tpl.category === 'ss-event' ? ss.eventTitle : guild.guildName);
+      }
+    }
+  }
+});
+
+test('新作だけに絞り込み、自由加工から専用枠とフィルターを選択できる', async ({ page }) => {
+  const errors: string[] = [];
+  page.on('pageerror', (e) => errors.push(e.message));
+  await page.goto(process.env.TEST_TARGET_URL!, { waitUntil: 'domcontentloaded' });
+  await page.getByRole('button', { name: '新作5テーマ' }).click();
+  await expect(page.locator('h3').filter({ hasText: /・(自由加工|SS集会|ギルド募集)$/ })).toHaveCount(15);
+  await page.getByText('ふわもこシュガー・自由加工', { exact: true }).click();
+  const canvas = page.locator('canvas').first();
+  await canvas.click();
+  await expect(page.getByText('スクショの編集')).toBeVisible();
+  const before = await canvas.evaluate((c: HTMLCanvasElement) => c.toDataURL());
+  await page.getByRole('button', { name: '尖塔窓', exact: true }).click();
+  await expect.poll(() => canvas.evaluate((c: HTMLCanvasElement) => c.toDataURL())).not.toBe(before);
+  await page.getByRole('button', { name: '深紅の夜', exact: true }).click();
+  await expect(page.getByText('フィルターの効き具合')).toBeVisible();
+  expect(errors).toEqual([]);
+});
