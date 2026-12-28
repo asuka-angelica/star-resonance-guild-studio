@@ -631,7 +631,7 @@ export const HomeView: React.FC<HomeViewProps> = ({ onOpenProject }) => {
                   { id: 'recruit', label: 'メンバー募集' },
                   { id: 'ss-event', label: 'SS集会・撮影会' },
                   { id: 'new-year', label: '🎍 年賀状' },
-                  { id: 'free', label: '白紙' },
+                  { id: 'free', label: '自由加工・白紙' },
                 ] as const
               ).map((tab) => (
                 <button

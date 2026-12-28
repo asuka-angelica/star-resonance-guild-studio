@@ -92,6 +92,7 @@ function renderTemplateText(
     .replaceAll('{{contact}}', info.contact)
     .replaceAll('{{eventTitle}}', ss.eventTitle)
     .replaceAll('{{eventDate}}', ss.eventDate)
+    .replaceAll('{{schedule}}', ss.schedule)
     .replaceAll('{{location}}', ss.location)
     .replaceAll('{{channel}}', ss.channel)
     .replaceAll('{{dressCode}}', ss.dressCode)
@@ -510,33 +511,17 @@ export const useEditorStore = create<EditorState>((set, get) => ({
     const oldSs = project.ssEventInfo ?? DEFAULT_SS_EVENT_INFO;
     const nextSs: SsEventInfo = { ...oldSs, ...patch };
 
-    const nextElements = syncTextElements
-      ? project.elements.map((el) => {
-          if (el.type === 'text' && el.textTemplate) {
-            return {
-              ...el,
-              text: renderTemplateText(
-                el.textTemplate,
-                project.guildInfo,
-                nextSs,
-                project.newYearInfo
-              ),
-            };
-          }
-          if (el.type === 'badge' && el.textTemplate) {
-            return {
-              ...el,
-              text: renderTemplateText(
-                el.textTemplate,
-                project.guildInfo,
-                nextSs,
-                project.newYearInfo
-              ),
-            };
-          }
-          return el;
-        })
-      : project.elements;
+    // スケジュール単独の変更時は、他の手入力済みの要素を上書きしない
+    const nextElements = project.elements.map((el) => {
+      if ((el.type !== 'text' && el.type !== 'badge') || !el.textTemplate) return el;
+      if (!syncTextElements && !(patch.schedule !== undefined && el.textTemplate.includes('{{schedule}}'))) {
+        return el;
+      }
+      return {
+        ...el,
+        text: renderTemplateText(el.textTemplate, project.guildInfo, nextSs, project.newYearInfo),
+      };
+    });
 
     let nextProjectName = project.name;
     if (

@@ -1,3 +1,4 @@
+import { occasionTemplates } from './occasionTemplates';
 import {
   ASPECT_CONFIG,
   AspectRatio,
@@ -3376,6 +3377,7 @@ export const TEMPLATES: TemplateDefinition[] = [
     },
   },
 
+  ...occasionTemplates(createBaseText),
   {
     id: 'blank-free',
     name: '白紙から自由に作る',

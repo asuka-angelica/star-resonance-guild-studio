@@ -1429,11 +1429,22 @@ export function drawBadgeElement(ctx: CanvasRenderingContext2D, el: BadgeElement
   if (lines.length <= 1) {
     ctx.fillText(el.text || '', width / 2, textCenterY, textMaxW);
   } else {
-    const lineH = Math.round(el.fontSize * 1.18);
+    // 複数行の進行表・年賀メッセージは枠の高さに合わせて縮小
+    const fit = el.textTemplate === '{{schedule}}' || el.textTemplate === '{{nyMessage}}';
+    const size = fit ? Math.min(el.fontSize, height / (lines.length * 1.18)) : el.fontSize;
+    if (fit) ctx.font = `700 ${size}px "${el.fontFamily}", "M PLUS Rounded 1c", sans-serif`;
+    const lineH = Math.round(size * 1.18);
     const totalH = (lines.length - 1) * lineH;
     const startY = textCenterY - totalH / 2;
+    // 進行表は最長行を基準に時刻の左端を揃える
+    let lineX = width / 2;
+    if (el.textTemplate === '{{schedule}}') {
+      const longest = lines.reduce((max, line) => Math.max(max, ctx.measureText(line).width), 0);
+      ctx.textAlign = 'left';
+      lineX -= Math.min(textMaxW, longest) / 2;
+    }
     lines.forEach((line, idx) => {
-      ctx.fillText(line, width / 2, startY + idx * lineH, textMaxW);
+      ctx.fillText(line, lineX, startY + idx * lineH, textMaxW);
     });
   }
 
