@@ -1,3 +1,4 @@
+import { portraitTemplates } from './portraitTemplates';
 import {
   ASPECT_CONFIG,
   AspectRatio,
@@ -3376,6 +3377,7 @@ export const TEMPLATES: TemplateDefinition[] = [
     },
   },
 
+  ...portraitTemplates(createBaseText),
   {
     id: 'blank-free',
     name: '白紙から自由に作る',
