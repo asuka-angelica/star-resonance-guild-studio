@@ -21,7 +21,7 @@ import {
 } from '../engine/canvasRenderer';
 import { clearTexturedGlyphCache } from '../engine/textLayout';
 import { computeSnappedPosition, SnapGuide } from '../engine/snapEngine';
-import { optimizeUploadedImageFile } from '../storage/projectDb';
+import { optimizeUploadedImageFile, readUploadedImageWithMeta } from '../storage/projectDb';
 
 type DragMode =
   | null
@@ -95,6 +95,7 @@ export const CanvasStage: React.FC<CanvasStageProps> = ({ compactTop = false }) 
   const [editingTextId, setEditingTextId] = useState<string | null>(null);
   const editingBeforeRef = useRef<Project | null>(null);
   const [isDragOverFile, setIsDragOverFile] = useState(false);
+  const [pasteNotice, setPasteNotice] = useState<string | null>(null);
   const [fontTick, setFontTick] = useState(0);
 
   // フォント読み込み完了＆文字変更時に日本語サブセットを含めて確実にロード＆キャッシュ更新
@@ -264,6 +265,69 @@ export const CanvasStage: React.FC<CanvasStageProps> = ({ compactTop = false }) 
     window.addEventListener('keydown', onKeyDown);
     return () => window.removeEventListener('keydown', onKeyDown);
   }, [selectedId, selectedElement, undo, redo, deleteElement, duplicateElement, updateElement]);
+
+  // Ctrl+V（クリップボード）から自前画像・透過PNG・スクショをそのまま貼り付け
+  useEffect(() => {
+    const onPaste = async (e: ClipboardEvent) => {
+      if (!project) return;
+      const target = e.target as HTMLElement | null;
+      const inInput =
+        target &&
+        (target.tagName === 'INPUT' ||
+          target.tagName === 'TEXTAREA' ||
+          target.tagName === 'SELECT' ||
+          target.isContentEditable);
+      if (inInput) return;
+
+      const items = Array.from(e.clipboardData?.items ?? []);
+      const imgItem = items.find((it) => it.type.startsWith('image/'));
+      if (!imgItem) return;
+      const file = imgItem.getAsFile();
+      if (!file) return;
+
+      e.preventDefault();
+      try {
+        const meta = await readUploadedImageWithMeta(file, 2560);
+        const assetId = await registerAsset(meta.dataUrl);
+        const maxW = Math.round(project.width * 0.45);
+        const maxH = Math.round(project.height * 0.45);
+        const fitScale = Math.min(1, maxW / meta.width, maxH / meta.height);
+        const w = Math.max(64, Math.round(meta.width * fitScale));
+        const h = Math.max(64, Math.round(meta.height * fitScale));
+        addElement({
+          id: `img_${Math.random().toString(36).slice(2, 9)}`,
+          type: 'image',
+          label: '貼り付け画像',
+          x: Math.round((project.width - w) / 2),
+          y: Math.round((project.height - h) / 2),
+          width: w,
+          height: h,
+          rotation: 0,
+          opacity: 1,
+          visible: true,
+          locked: false,
+          assetId,
+          frameStyle: 'none',
+          borderRadius: 0,
+          borderColor: '#ffffff',
+          borderWidth: 0,
+          shadowEnabled: false,
+          cropX: 0,
+          cropY: 0,
+          cropZoom: 1,
+          brightness: 100,
+          contrast: 100,
+          blur: 0,
+        });
+        setPasteNotice('📋 クリップボードの画像を貼り付けました！');
+        window.setTimeout(() => setPasteNotice(null), 2600);
+      } catch {
+        // ignore paste errors
+      }
+    };
+    window.addEventListener('paste', onPaste);
+    return () => window.removeEventListener('paste', onPaste);
+  }, [project, registerAsset, addElement]);
 
   // ドラッグ・リサイズ・回転のグローバル Pointer 監視
   useEffect(() => {
@@ -497,8 +561,8 @@ export const CanvasStage: React.FC<CanvasStageProps> = ({ compactTop = false }) 
     const file = Array.from(e.dataTransfer.files).find((f) => f.type.startsWith('image/'));
     if (!file) return;
     const { x, y } = clientToCanvas(e.clientX, e.clientY);
-    const optimized = await optimizeUploadedImageFile(file);
-    const assetId = await registerAsset(optimized);
+    const meta = await readUploadedImageWithMeta(file, 2560);
+    const assetId = await registerAsset(meta.dataUrl);
 
     // 未設定の画像枠の上ならそこに差し込む
     const hit = hitTestElement(project.elements, x, y);
@@ -508,7 +572,7 @@ export const CanvasStage: React.FC<CanvasStageProps> = ({ compactTop = false }) 
       return;
     }
 
-    // 空の画像枠があれば最初の空き枠へ、なければ新規追加
+    // 空の画像枠があれば最初の空き枠へ、なければ元比率を保って新規追加（透過PNGも枠なしでそのまま貼れる）
     const emptySlot = project.elements.find((el) => el.type === 'image' && !el.assetId);
     if (emptySlot) {
       updateElement(emptySlot.id, { assetId }, true);
@@ -516,14 +580,18 @@ export const CanvasStage: React.FC<CanvasStageProps> = ({ compactTop = false }) 
       return;
     }
 
-    const w = Math.round(project.width * 0.45);
-    const h = Math.round(w * 0.62);
+    const maxW = Math.round(project.width * 0.46);
+    const maxH = Math.round(project.height * 0.46);
+    const fitScale = Math.min(1, maxW / meta.width, maxH / meta.height);
+    const w = Math.max(64, Math.round(meta.width * fitScale));
+    const h = Math.max(64, Math.round(meta.height * fitScale));
+    const isTransparent = meta.hasTransparency;
     addElement({
       id: `img_${Math.random().toString(36).slice(2, 9)}`,
       type: 'image',
-      label: 'スクショ',
-      x: Math.max(20, Math.min(project.width - w - 20, Math.round(x - w / 2))),
-      y: Math.max(20, Math.min(project.height - h - 20, Math.round(y - h / 2))),
+      label: isTransparent ? '透過画像・スタンプ' : 'スクショ',
+      x: Math.max(10, Math.min(project.width - w - 10, Math.round(x - w / 2))),
+      y: Math.max(10, Math.min(project.height - h - 10, Math.round(y - h / 2))),
       width: w,
       height: h,
       rotation: 0,
@@ -531,11 +599,11 @@ export const CanvasStage: React.FC<CanvasStageProps> = ({ compactTop = false }) 
       visible: true,
       locked: false,
       assetId,
-      frameStyle: 'rounded',
-      borderRadius: 16,
+      frameStyle: isTransparent ? 'none' : 'rounded',
+      borderRadius: isTransparent ? 0 : 16,
       borderColor: '#ffffff',
-      borderWidth: 4,
-      shadowEnabled: true,
+      borderWidth: isTransparent ? 0 : 4,
+      shadowEnabled: !isTransparent,
       cropX: 0,
       cropY: 0,
       cropZoom: 1,
@@ -802,9 +870,16 @@ export const CanvasStage: React.FC<CanvasStageProps> = ({ compactTop = false }) 
         )}
       </div>
 
+      {/* クリップボード貼り付け完了トースト */}
+      {pasteNotice && (
+        <div className="pointer-events-none fixed bottom-6 left-1/2 z-50 -translate-x-1/2 rounded-full bg-slate-900/95 px-4 py-2 text-xs font-extrabold text-white shadow-xl">
+          {pasteNotice}
+        </div>
+      )}
+
       {/* 下部ワンポイント操作ヒント（回転ハンドルと重ならないよう余白を確保） */}
       <p className="mt-10 hidden text-center text-[11px] font-medium text-slate-600 sm:block">
-        💡 ドラッグで自由移動・四隅で大きさ変更・下の丸で回転・文字ダブルクリックで直接入力・Ctrl＋ホイールで拡大縮小もOK
+        💡 ドラッグで自由移動・四隅で大きさ変更・下の丸で回転・Ctrl＋Vで自前画像や透過PNGを直接貼り付け・Ctrl＋ホイールで拡大縮小OK
       </p>
       <p className="mt-6 text-center text-[11px] font-medium text-slate-600 sm:hidden">
         💡 タップで選択・指ドラッグで移動・下のメニューから写真や文字を編集できます

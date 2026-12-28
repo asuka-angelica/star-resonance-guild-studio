@@ -35,6 +35,12 @@ interface EditorState {
   setSnapEnabled: (enabled: boolean) => void;
   setProjectName: (name: string) => void;
   setAspectRatio: (ratio: AspectRatio) => void;
+  setCanvasSize: (
+    width: number,
+    height: number,
+    aspectRatio?: AspectRatio,
+    fitImageElementId?: string
+  ) => void;
 
   addElement: (el: CanvasElement) => void;
   updateElement: (id: string, patch: Partial<CanvasElement>, recordHistory?: boolean) => void;
@@ -158,6 +164,13 @@ export const useEditorStore = create<EditorState>((set, get) => ({
   setAspectRatio: (ratio) => {
     const { project, historyPast } = get();
     if (!project || project.aspectRatio === ratio) return;
+    if (ratio === 'original') {
+      set({
+        project: { ...project, aspectRatio: 'original', updatedAt: Date.now() },
+      });
+      scheduleAutoSave(get, set);
+      return;
+    }
     const prev = cloneProject(project);
     const dim = ASPECT_CONFIG[ratio];
     const scaleX = dim.width / project.width;
@@ -194,6 +207,80 @@ export const useEditorStore = create<EditorState>((set, get) => ({
         aspectRatio: ratio,
         width: dim.width,
         height: dim.height,
+        elements: nextElements,
+        updatedAt: Date.now(),
+      },
+      historyPast: [...historyPast.slice(-(MAX_HISTORY - 1)), prev],
+      historyFuture: [],
+    });
+    scheduleAutoSave(get, set);
+  },
+
+  setCanvasSize: (rawWidth, rawHeight, aspectRatio = 'original', fitImageElementId) => {
+    const { project, historyPast } = get();
+    if (!project) return;
+    const nextWidth = Math.max(200, Math.min(2560, Math.round(rawWidth)));
+    const nextHeight = Math.max(200, Math.min(2560, Math.round(rawHeight)));
+    if (
+      project.width === nextWidth &&
+      project.height === nextHeight &&
+      project.aspectRatio === aspectRatio &&
+      !fitImageElementId
+    ) {
+      return;
+    }
+    const prev = cloneProject(project);
+    const scaleX = nextWidth / project.width;
+    const scaleY = nextHeight / project.height;
+    const uniformScale = Math.min(scaleX, scaleY);
+
+    const nextElements = project.elements.map((el) => {
+      if (fitImageElementId && el.id === fitImageElementId && el.type === 'image') {
+        return {
+          ...el,
+          x: 0,
+          y: 0,
+          width: nextWidth,
+          height: nextHeight,
+          rotation: 0,
+          frameStyle: 'none' as const,
+          borderRadius: 0,
+          borderWidth: 0,
+          shadowEnabled: false,
+          cropX: 0,
+          cropY: 0,
+          cropZoom: 1,
+        };
+      }
+      const nextW = Math.round(el.width * scaleX);
+      const nextH = Math.round(el.height * scaleY);
+      const nextX = Math.round(el.x * scaleX);
+      const nextY = Math.round(el.y * scaleY);
+      if (el.type === 'text') {
+        return {
+          ...el,
+          x: nextX,
+          y: nextY,
+          width: Math.max(80, nextW),
+          height: Math.max(40, nextH),
+          fontSize: Math.max(16, Math.round(el.fontSize * uniformScale)),
+        };
+      }
+      return {
+        ...el,
+        x: nextX,
+        y: nextY,
+        width: Math.max(40, nextW),
+        height: Math.max(30, nextH),
+      };
+    });
+
+    set({
+      project: {
+        ...project,
+        aspectRatio,
+        width: nextWidth,
+        height: nextHeight,
         elements: nextElements,
         updatedAt: Date.now(),
       },

@@ -14,7 +14,15 @@ import {
   Users,
   X,
 } from 'lucide-react';
-import { ASPECT_CONFIG, GuildInfo, Project, ProjectSummary } from '../types/editor';
+import {
+  ASPECT_CONFIG,
+  DEFAULT_GUILD_INFO,
+  DEFAULT_NEW_YEAR_INFO,
+  DEFAULT_SS_EVENT_INFO,
+  GuildInfo,
+  Project,
+  ProjectSummary,
+} from '../types/editor';
 import { TEMPLATES, TemplateDefinition } from '../constants/templates';
 import {
   deleteProjectFromDb,
@@ -22,6 +30,8 @@ import {
   getProjectFromDb,
   listProjectsFromDb,
   loadMyGuildPreset,
+  readUploadedImageWithMeta,
+  saveAssetToDb,
   saveProjectToDb,
 } from '../storage/projectDb';
 import { exportProjectFile, importProjectFile } from '../storage/projectFile';
@@ -48,6 +58,7 @@ export const HomeView: React.FC<HomeViewProps> = ({ onOpenProject }) => {
   const [templateThumbs, setTemplateThumbs] =
     useState<Record<string, string>>(cachedTemplateThumbs);
   const fileInputRef = useRef<HTMLInputElement>(null);
+  const originalSsInputRef = useRef<HTMLInputElement>(null);
 
   // テンプレートの実物Canvas縮小プレビューを保存済み作品読み込み完了後に段階生成＆キャッシュ
   useEffect(() => {
@@ -129,6 +140,77 @@ export const HomeView: React.FC<HomeViewProps> = ({ onOpenProject }) => {
     const project = tpl.buildProject(myGuildPreset ?? undefined);
     await saveProjectToDb(project);
     onOpenProject(project, {});
+  };
+
+  const handleStartFromOriginalSs = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    e.target.value = '';
+    if (!file) return;
+    try {
+      const meta = await readUploadedImageWithMeta(file, 2560);
+      const assetId = `asset_${Math.random().toString(36).slice(2, 10)}`;
+      await saveAssetToDb(assetId, meta.dataUrl);
+      const now = Date.now();
+      const baseName = file.name.replace(/\.[^.]+$/, '').slice(0, 28) || '元SS加工';
+      const project: Project = {
+        id: `proj_${Math.random().toString(36).slice(2, 9)}`,
+        name: `${baseName} (${meta.width}×${meta.height})`,
+        aspectRatio: 'original',
+        width: meta.width,
+        height: meta.height,
+        createdAt: now,
+        updatedAt: now,
+        guildInfo: { ...DEFAULT_GUILD_INFO, ...(myGuildPreset ?? {}) },
+        ssEventInfo: { ...DEFAULT_SS_EVENT_INFO },
+        newYearInfo: { ...DEFAULT_NEW_YEAR_INFO },
+        background: {
+          type: 'solid',
+          color: '#0f172a',
+          gradientFrom: '#0f172a',
+          gradientTo: '#1e293b',
+          gradientAngle: 135,
+          imageZoom: 1,
+          imageOffsetX: 0,
+          imageOffsetY: 0,
+          imageBlur: 0,
+          imageBrightness: 100,
+          overlayType: 'none',
+          overlayColor: '#020617',
+          overlayOpacity: 0,
+        },
+        elements: [
+          {
+            id: `img_${Math.random().toString(36).slice(2, 9)}`,
+            type: 'image',
+            label: '元のスクショ',
+            x: 0,
+            y: 0,
+            width: meta.width,
+            height: meta.height,
+            rotation: 0,
+            opacity: 1,
+            visible: true,
+            locked: false,
+            assetId,
+            frameStyle: 'none',
+            borderRadius: 0,
+            borderColor: '#ffffff',
+            borderWidth: 0,
+            shadowEnabled: false,
+            cropX: 0,
+            cropY: 0,
+            cropZoom: 1,
+            brightness: 100,
+            contrast: 100,
+            blur: 0,
+          },
+        ],
+      };
+      await saveProjectToDb(project);
+      onOpenProject(project, { [assetId]: meta.dataUrl });
+    } catch (err) {
+      showToast(err instanceof Error ? err.message : '画像の読み込みに失敗しました');
+    }
   };
 
   const handleResumeProject = async (id: string) => {
@@ -369,6 +451,34 @@ export const HomeView: React.FC<HomeViewProps> = ({ onOpenProject }) => {
                 白紙ではじめる →
               </span>
             </button>
+          </div>
+
+          {/* 元の画像（SS）サイズからそのまま始める */}
+          <div className="flex flex-wrap items-center justify-between gap-2.5 rounded-xl border border-sky-200 bg-gradient-to-r from-sky-50 via-blue-50/80 to-indigo-50/70 px-4 py-3 shadow-2xs">
+            <div className="flex flex-wrap items-center gap-2">
+              <span className="rounded-full bg-blue-600 px-2.5 py-0.5 text-[11px] font-extrabold text-white">
+                🖼️ 元の画像サイズで開始
+              </span>
+              <span className="text-xs font-bold text-slate-700">
+                選んだSSの縦横比・解像度のまま切り抜きゼロで加工スタート（横長・縦長・ウルトラワイド対応）
+              </span>
+            </div>
+            <button
+              type="button"
+              onClick={() => originalSsInputRef.current?.click()}
+              className="inline-flex shrink-0 items-center gap-1.5 rounded-lg bg-blue-600 px-3.5 py-2 text-xs font-extrabold text-white shadow-xs transition hover:bg-blue-700"
+            >
+              <ImageIcon className="h-3.5 w-3.5" />
+              元のSSサイズから始める →
+            </button>
+            <input
+              ref={originalSsInputRef}
+              type="file"
+              accept="image/*"
+              aria-label="元のSSサイズから始める画像を選択"
+              onChange={handleStartFromOriginalSs}
+              className="hidden"
+            />
           </div>
 
           {/* 小さく設置：季節の年賀状ポストモード */}

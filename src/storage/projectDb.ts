@@ -1,4 +1,4 @@
-import { AssetMap, GuildInfo, Project, ProjectSummary } from '../types/editor';
+import { AssetMap, CustomBadgeItem, GuildInfo, Project, ProjectSummary } from '../types/editor';
 
 const DB_NAME = 'StarResonanceGuildStudioDB';
 const DB_VERSION = 1;
@@ -9,6 +9,7 @@ const STORE_SETTINGS = 'settings';
 const LS_PROJECTS_KEY = 'srgs_projects_v1';
 const LS_ASSETS_KEY = 'srgs_assets_v1';
 const LS_PRESET_KEY = 'srgs_my_guild_v1';
+const LS_CUSTOM_BADGES_KEY = 'srgs_custom_badges_v1';
 
 interface StoredProjectRecord {
   id: string;
@@ -23,6 +24,7 @@ let useFallbackStorage = false;
 const memoryProjects = new Map<string, StoredProjectRecord>();
 const memoryAssets = new Map<string, string>();
 let memoryPreset: GuildInfo | null = null;
+let memoryCustomBadges: CustomBadgeItem[] | null = null;
 
 function openDb(): Promise<IDBDatabase> {
   if (useFallbackStorage || typeof indexedDB === 'undefined') {
@@ -276,38 +278,111 @@ export async function loadMyGuildPreset(): Promise<GuildInfo | null> {
   }
 }
 
+export async function saveMyCustomBadges(badges: CustomBadgeItem[]): Promise<void> {
+  try {
+    const db = await openDb();
+    await new Promise<void>((resolve, reject) => {
+      const tx = db.transaction(STORE_SETTINGS, 'readwrite');
+      tx.objectStore(STORE_SETTINGS).put({ key: 'myCustomBadges', value: badges });
+      tx.oncomplete = () => resolve();
+      tx.onerror = () => reject(tx.error);
+    });
+  } catch {
+    memoryCustomBadges = badges;
+    try {
+      window.localStorage.setItem(LS_CUSTOM_BADGES_KEY, JSON.stringify(badges));
+    } catch {
+      // ignore
+    }
+  }
+}
+
+export async function loadMyCustomBadges(): Promise<CustomBadgeItem[]> {
+  try {
+    const db = await openDb();
+    return await new Promise<CustomBadgeItem[]>((resolve, reject) => {
+      const tx = db.transaction(STORE_SETTINGS, 'readonly');
+      const req = tx.objectStore(STORE_SETTINGS).get('myCustomBadges');
+      req.onsuccess = () => {
+        const val = req.result?.value;
+        resolve(Array.isArray(val) ? (val as CustomBadgeItem[]) : []);
+      };
+      req.onerror = () => reject(req.error);
+    });
+  } catch {
+    if (memoryCustomBadges) return memoryCustomBadges;
+    try {
+      const raw = window.localStorage.getItem(LS_CUSTOM_BADGES_KEY);
+      const parsed = raw ? JSON.parse(raw) : [];
+      return Array.isArray(parsed) ? (parsed as CustomBadgeItem[]) : [];
+    } catch {
+      return [];
+    }
+  }
+}
+
+export interface UploadedImageMeta {
+  dataUrl: string;
+  width: number;
+  height: number;
+  hasTransparency: boolean;
+}
+
 /**
- * 4K等の大容量スクショを最大2200px幅に最適化して保存・描画を高速化
+ * アップロード／貼り付け画像を読み込み、自然な縦横サイズを返しつつ透過PNG/WebPの透明度を維持する
  */
-export function optimizeUploadedImageFile(file: File, maxDimension = 2200): Promise<string> {
+export function readUploadedImageWithMeta(
+  file: Blob,
+  maxDimension = 2560
+): Promise<UploadedImageMeta> {
   return new Promise((resolve, reject) => {
     const reader = new FileReader();
     reader.onerror = () => reject(new Error('画像の読み込みに失敗しました'));
     reader.onload = () => {
       const rawUrl = reader.result as string;
+      const keepAlpha =
+        file.type === 'image/png' ||
+        file.type === 'image/webp' ||
+        file.type === 'image/gif' ||
+        rawUrl.startsWith('data:image/png') ||
+        rawUrl.startsWith('data:image/webp');
       const img = new Image();
       img.onerror = () => reject(new Error('画像ファイルとして読み込めませんでした'));
       img.onload = () => {
         const w = img.naturalWidth;
         const h = img.naturalHeight;
         if (w <= maxDimension && h <= maxDimension) {
-          resolve(rawUrl);
+          resolve({ dataUrl: rawUrl, width: w, height: h, hasTransparency: keepAlpha });
           return;
         }
         const scale = maxDimension / Math.max(w, h);
+        const tw = Math.max(1, Math.round(w * scale));
+        const th = Math.max(1, Math.round(h * scale));
         const canvas = document.createElement('canvas');
-        canvas.width = Math.round(w * scale);
-        canvas.height = Math.round(h * scale);
+        canvas.width = tw;
+        canvas.height = th;
         const ctx = canvas.getContext('2d');
         if (!ctx) {
-          resolve(rawUrl);
+          resolve({ dataUrl: rawUrl, width: w, height: h, hasTransparency: keepAlpha });
           return;
         }
-        ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
-        resolve(canvas.toDataURL('image/jpeg', 0.92));
+        ctx.drawImage(img, 0, 0, tw, th);
+        // PNG / WebP / GIF は透過を維持したままPNG保存
+        const outUrl = keepAlpha
+          ? canvas.toDataURL('image/png')
+          : canvas.toDataURL('image/jpeg', 0.92);
+        resolve({ dataUrl: outUrl, width: tw, height: th, hasTransparency: keepAlpha });
       };
       img.src = rawUrl;
     };
     reader.readAsDataURL(file);
   });
+}
+
+/**
+ * 4K等の大容量スクショを最大2200px幅に最適化して保存・描画を高速化（透過PNGは透過維持）
+ */
+export async function optimizeUploadedImageFile(file: Blob, maxDimension = 2200): Promise<string> {
+  const meta = await readUploadedImageWithMeta(file, maxDimension);
+  return meta.dataUrl;
 }

@@ -122,7 +122,12 @@ export const TopBar: React.FC<TopBarProps> = ({ onBackHome, onOpenExport }) => {
             aria-label="画像の縦横比"
             className="shrink-0 whitespace-nowrap rounded-lg border border-slate-300 bg-white px-2 py-1.5 text-xs font-bold text-slate-700 focus:border-blue-500 focus:outline-none"
           >
-            {(Object.keys(ASPECT_CONFIG) as AspectRatio[]).map((ratio) => (
+            {project.aspectRatio === 'original' && (
+              <option value="original">
+                元画像 ({project.width}×{project.height})
+              </option>
+            )}
+            {(['16:9', '4:5', '9:16', '1:1'] as AspectRatio[]).map((ratio) => (
               <option key={ratio} value={ratio}>
                 {ASPECT_CONFIG[ratio].shortLabel}
               </option>

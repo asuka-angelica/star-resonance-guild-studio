@@ -29,7 +29,14 @@ import {
 } from '../constants/fonts';
 import { TEXT_STYLE_PRESETS, TextPresetCategory } from '../constants/textPresets';
 import { PHOTO_FILTER_OPTIONS, PhotoFilterCategory } from '../constants/photoFilters';
-import { optimizeUploadedImageFile } from '../storage/projectDb';
+import {
+  loadMyCustomBadges,
+  optimizeUploadedImageFile,
+  saveMyCustomBadges,
+} from '../storage/projectDb';
+import { badgeElementToCustomItem, encodeBadgeShareCode } from '../storage/badgeShare';
+import { renderBadgeToTransparentPngDataUrl } from '../engine/canvasRenderer';
+import { BADGE_SHAPE_OPTIONS } from './BadgeStudioSection';
 import { LeftTabId } from './LeftToolRail';
 
 interface RightInspectorProps {
@@ -1310,96 +1317,206 @@ const InfoCardInspector: React.FC<{
 const BadgeInspector: React.FC<{
   el: BadgeElement;
   onChange: (patch: Partial<BadgeElement>, history?: boolean) => void;
-}> = ({ el, onChange }) => (
-  <div className="space-y-4">
-    <h3 className="text-sm font-extrabold text-slate-900">バッジ・スタンプの編集</h3>
-    <label className="block">
-      <span className="mb-1 block text-xs font-bold text-slate-700">表示する文字</span>
-      <input
-        type="text"
-        value={el.text}
-        onChange={(e) => onChange({ text: e.target.value }, false)}
-        className="w-full rounded-lg border border-slate-300 px-2.5 py-2 text-sm font-bold"
+}> = ({ el, onChange }) => {
+  const [feedback, setFeedback] = useState<string | null>(null);
+  const [copiedCode, setCopiedCode] = useState<string | null>(null);
+
+  const showFeedback = (msg: string) => {
+    setFeedback(msg);
+    window.setTimeout(() => setFeedback((cur) => (cur === msg ? null : cur)), 3000);
+  };
+
+  const handleSaveToMyBadges = async () => {
+    const existing = await loadMyCustomBadges();
+    const item = badgeElementToCustomItem(el);
+    await saveMyCustomBadges([item, ...existing]);
+    showFeedback(`「${item.name}」をマイバッジに保存しました！`);
+  };
+
+  const handleCopyShareCode = async () => {
+    const item = badgeElementToCustomItem(el);
+    const code = encodeBadgeShareCode([item]);
+    setCopiedCode(code);
+    try {
+      await navigator.clipboard.writeText(code);
+      showFeedback('共有コードをコピーしました！DiscordやXで送れます');
+    } catch {
+      showFeedback('共有コードを生成しました（下の欄からコピーできます）');
+    }
+  };
+
+  const handleDownloadPng = () => {
+    const dataUrl = renderBadgeToTransparentPngDataUrl(el);
+    if (!dataUrl) return;
+    const a = document.createElement('a');
+    a.href = dataUrl;
+    const safeName = (el.text || 'badge').replace(/[\\/:*?"<>|\n]/g, '_').slice(0, 20);
+    a.download = `badge_${safeName}.png`;
+    document.body.appendChild(a);
+    a.click();
+    document.body.removeChild(a);
+    showFeedback('透過PNGスタンプとして保存しました！');
+  };
+
+  return (
+    <div className="space-y-4">
+      <h3 className="text-sm font-extrabold text-slate-900">バッジ・スタンプの編集</h3>
+      <label className="block">
+        <span className="mb-1 block text-xs font-bold text-slate-700">表示する文字（改行もOK）</span>
+        <textarea
+          rows={2}
+          value={el.text}
+          onChange={(e) => onChange({ text: e.target.value }, false)}
+          className="w-full rounded-lg border border-slate-300 px-2.5 py-1.5 text-sm font-bold"
+        />
+      </label>
+      <div>
+        <span className="mb-1 block text-xs font-bold text-slate-700">図形の形（9種類）</span>
+        <div className="grid grid-cols-3 gap-1.5">
+          {BADGE_SHAPE_OPTIONS.map((s) => (
+            <button
+              key={s.id}
+              type="button"
+              onClick={() => onChange({ shape: s.id as BadgeShape }, true)}
+              className={`rounded-lg border py-1.5 text-[11px] font-bold ${
+                el.shape === s.id
+                  ? 'border-blue-600 bg-blue-50 text-blue-700'
+                  : 'border-slate-200 bg-white text-slate-700 hover:bg-slate-50'
+              }`}
+            >
+              {s.label}
+            </button>
+          ))}
+        </div>
+      </div>
+      <div>
+        <label className="mb-1 block text-xs font-bold text-slate-700">フォント</label>
+        <select
+          value={el.fontFamily}
+          onChange={(e) => onChange({ fontFamily: e.target.value }, true)}
+          className="w-full rounded-lg border border-slate-300 bg-white px-2.5 py-2 text-xs font-bold"
+        >
+          {FONT_OPTIONS.map((f) => (
+            <option key={f.family} value={f.family}>
+              {f.label}
+            </option>
+          ))}
+        </select>
+      </div>
+      <PropSlider
+        label="文字サイズ"
+        value={el.fontSize}
+        min={16}
+        max={64}
+        unit="px"
+        onChange={(v) => onChange({ fontSize: v }, false)}
       />
-    </label>
-    <div>
-      <span className="mb-1 block text-xs font-bold text-slate-700">形</span>
-      <div className="grid grid-cols-2 gap-1.5">
-        {(
-          [
-            { id: 'pill', label: '丸カプセル' },
-            { id: 'ribbon', label: 'リボン' },
-            { id: 'tag', label: 'タグ型' },
-            { id: 'diamond', label: 'ダイヤ型' },
-          ] as { id: BadgeShape; label: string }[]
-        ).map((s) => (
+
+      <div className="space-y-2 rounded-xl border border-slate-200 bg-slate-50 p-2.5">
+        <label className="flex items-center justify-between text-xs font-bold text-slate-700">
+          <span>背景を2色グラデーションにする</span>
+          <input
+            type="checkbox"
+            checked={Boolean(el.bgColor2)}
+            onChange={(e) =>
+              onChange({ bgColor2: e.target.checked ? '#7c3aed' : undefined }, true)
+            }
+          />
+        </label>
+        <div className={`grid gap-2 ${el.bgColor2 ? 'grid-cols-4' : 'grid-cols-3'}`}>
+          <label className="text-[11px] font-bold text-slate-600">
+            {el.bgColor2 ? '背景1' : '背景色'}
+            <input
+              type="color"
+              value={el.bgColor}
+              onChange={(e) => onChange({ bgColor: e.target.value }, false)}
+              className="mt-1 h-8 w-full cursor-pointer rounded border border-slate-300"
+            />
+          </label>
+          {el.bgColor2 && (
+            <label className="text-[11px] font-bold text-slate-600">
+              背景2
+              <input
+                type="color"
+                value={el.bgColor2}
+                onChange={(e) => onChange({ bgColor2: e.target.value }, false)}
+                className="mt-1 h-8 w-full cursor-pointer rounded border border-slate-300"
+              />
+            </label>
+          )}
+          <label className="text-[11px] font-bold text-slate-600">
+            文字色
+            <input
+              type="color"
+              value={el.textColor}
+              onChange={(e) => onChange({ textColor: e.target.value }, false)}
+              className="mt-1 h-8 w-full cursor-pointer rounded border border-slate-300"
+            />
+          </label>
+          <label className="text-[11px] font-bold text-slate-600">
+            枠色
+            <input
+              type="color"
+              value={el.borderColor}
+              onChange={(e) => onChange({ borderColor: e.target.value }, false)}
+              className="mt-1 h-8 w-full cursor-pointer rounded border border-slate-300"
+            />
+          </label>
+        </div>
+        <PropSlider
+          label="枠線の太さ"
+          value={el.borderWidth}
+          min={0}
+          max={10}
+          unit="px"
+          onChange={(v) => onChange({ borderWidth: v }, false)}
+        />
+      </div>
+
+      {/* マイバッジ保存＆共有アクション */}
+      <div className="space-y-2 border-t border-slate-200 pt-3">
+        <p className="text-xs font-extrabold text-slate-800">このバッジを保存・共有</p>
+        <div className="grid grid-cols-2 gap-1.5">
           <button
-            key={s.id}
-            onClick={() => onChange({ shape: s.id }, true)}
-            className={`rounded-lg border py-1.5 text-xs font-bold ${
-              el.shape === s.id
-                ? 'border-blue-600 bg-blue-50 text-blue-700'
-                : 'border-slate-200 bg-white text-slate-700'
-            }`}
+            type="button"
+            onClick={handleSaveToMyBadges}
+            className="rounded-lg border border-amber-300 bg-amber-50 px-2 py-2 text-[11px] font-extrabold text-amber-900 hover:bg-amber-100"
           >
-            {s.label}
+            ⭐ マイバッジ保存
           </button>
-        ))}
+          <button
+            type="button"
+            onClick={handleCopyShareCode}
+            className="rounded-lg border border-blue-200 bg-blue-50 px-2 py-2 text-[11px] font-extrabold text-blue-700 hover:bg-blue-100"
+          >
+            🔗 共有コードコピー
+          </button>
+        </div>
+        <button
+          type="button"
+          onClick={handleDownloadPng}
+          className="w-full rounded-lg border border-slate-300 bg-white px-2.5 py-2 text-[11px] font-bold text-slate-700 hover:bg-slate-50"
+        >
+          🖼️ このバッジだけ透過PNGで保存
+        </button>
+        {feedback && (
+          <p className="rounded-lg bg-emerald-50 px-2.5 py-1.5 text-[11px] font-bold text-emerald-700">
+            ✅ {feedback}
+          </p>
+        )}
+        {copiedCode && (
+          <input
+            type="text"
+            readOnly
+            value={copiedCode}
+            onFocus={(e) => e.currentTarget.select()}
+            className="w-full rounded border border-blue-200 bg-white px-2 py-1 font-mono text-[10px] text-slate-700"
+          />
+        )}
       </div>
     </div>
-    <div>
-      <label className="mb-1 block text-xs font-bold text-slate-700">フォント</label>
-      <select
-        value={el.fontFamily}
-        onChange={(e) => onChange({ fontFamily: e.target.value }, true)}
-        className="w-full rounded-lg border border-slate-300 bg-white px-2.5 py-2 text-xs font-bold"
-      >
-        {FONT_OPTIONS.map((f) => (
-          <option key={f.family} value={f.family}>
-            {f.label}
-          </option>
-        ))}
-      </select>
-    </div>
-    <PropSlider
-      label="文字サイズ"
-      value={el.fontSize}
-      min={16}
-      max={64}
-      unit="px"
-      onChange={(v) => onChange({ fontSize: v }, false)}
-    />
-    <div className="grid grid-cols-3 gap-2">
-      <label className="text-[11px] font-bold text-slate-600">
-        背景色
-        <input
-          type="color"
-          value={el.bgColor}
-          onChange={(e) => onChange({ bgColor: e.target.value }, false)}
-          className="mt-1 h-8 w-full cursor-pointer rounded border border-slate-300"
-        />
-      </label>
-      <label className="text-[11px] font-bold text-slate-600">
-        文字色
-        <input
-          type="color"
-          value={el.textColor}
-          onChange={(e) => onChange({ textColor: e.target.value }, false)}
-          className="mt-1 h-8 w-full cursor-pointer rounded border border-slate-300"
-        />
-      </label>
-      <label className="text-[11px] font-bold text-slate-600">
-        枠色
-        <input
-          type="color"
-          value={el.borderColor}
-          onChange={(e) => onChange({ borderColor: e.target.value }, false)}
-          className="mt-1 h-8 w-full cursor-pointer rounded border border-slate-300"
-        />
-      </label>
-    </div>
-  </div>
-);
+  );
+};
 
 /* ---------------- 装飾図形インスペクタ ---------------- */
 const ShapeInspector: React.FC<{

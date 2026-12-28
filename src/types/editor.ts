@@ -1,4 +1,4 @@
-export type AspectRatio = '16:9' | '4:5' | '9:16' | '1:1';
+export type AspectRatio = '16:9' | '4:5' | '9:16' | '1:1' | 'original';
 
 export const ASPECT_CONFIG: Record<
   AspectRatio,
@@ -31,6 +31,13 @@ export const ASPECT_CONFIG: Record<
     label: '正方形 1:1（SNS万能）',
     shortLabel: '正方形 1:1',
     description: '複数枚投稿やDiscord告知にぴったり',
+  },
+  original: {
+    width: 1920,
+    height: 1080,
+    label: '元画像サイズ（SSそのまま）',
+    shortLabel: '元画像サイズ',
+    description: '読み込んだスクショの縦横比・解像度をそのまま維持',
   },
 };
 
@@ -339,7 +346,16 @@ export interface InfoCardElement extends BaseElement {
   borderRadius: number;
 }
 
-export type BadgeShape = 'pill' | 'ribbon' | 'tag' | 'diamond';
+export type BadgeShape =
+  | 'pill'
+  | 'ribbon'
+  | 'tag'
+  | 'diamond'
+  | 'circle'
+  | 'star'
+  | 'shield'
+  | 'heart'
+  | 'speech';
 
 export interface BadgeElement extends BaseElement {
   type: 'badge';
@@ -347,11 +363,31 @@ export interface BadgeElement extends BaseElement {
   textTemplate?: string;
   shape: BadgeShape;
   bgColor: string;
+  /** 2色グラデーション用の2色目（任意） */
+  bgColor2?: string;
   textColor: string;
   borderColor: string;
   borderWidth: number;
   fontFamily: string;
   fontSize: number;
+  shadowEnabled?: boolean;
+}
+
+export interface CustomBadgeItem {
+  id: string;
+  name: string;
+  text: string;
+  shape: BadgeShape;
+  width: number;
+  height: number;
+  bgColor: string;
+  bgColor2?: string;
+  textColor: string;
+  borderColor: string;
+  borderWidth: number;
+  fontFamily: string;
+  fontSize: number;
+  createdAt: number;
 }
 
 export type ShapeKind =

@@ -18,11 +18,12 @@ import {
   Upload,
 } from 'lucide-react';
 import { useEditorStore } from '../store/useEditorStore';
-import { optimizeUploadedImageFile } from '../storage/projectDb';
+import { optimizeUploadedImageFile, readUploadedImageWithMeta } from '../storage/projectDb';
 import { createBaseText } from '../constants/templates';
 import { TEXT_STYLE_PRESETS, TextPresetCategory } from '../constants/textPresets';
 import { BADGE_PRESETS } from '../constants/badges';
 import { GuildInfoForm } from './GuildInfoForm';
+import { BadgeStudioSection } from './BadgeStudioSection';
 import {
   DEFAULT_NEW_YEAR_INFO,
   EffectOverlayType,
@@ -66,16 +67,20 @@ export const LeftToolRail: React.FC<LeftToolRailProps> = ({
     toggleVisible,
     updateBackground,
     updateNewYearInfo,
+    setCanvasSize,
     registerAsset,
   } = useEditorStore();
 
   const photoInputRef = useRef<HTMLInputElement>(null);
+  const stickerImageInputRef = useRef<HTMLInputElement>(null);
   const bgPhotoInputRef = useRef<HTMLInputElement>(null);
   const [uploadMode, setUploadMode] = useState<'frame' | 'full'>('frame');
   const [textPresetTab, setTextPresetTab] = useState<'featured' | TextPresetCategory | 'all'>(
     'featured'
   );
-  const [badgeFilter, setBadgeFilter] = useState<'all' | 'new-year' | 'guild' | 'decor'>('all');
+  const [badgeFilter, setBadgeFilter] = useState<
+    'all' | 'custom' | 'new-year' | 'guild' | 'decor'
+  >('all');
 
   if (!project) return null;
 
@@ -139,6 +144,67 @@ export const LeftToolRail: React.FC<LeftToolRailProps> = ({
       contrast: 100,
       blur: 0,
     });
+  };
+
+  const handleStickerImageUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    e.target.value = '';
+    if (!file) return;
+    const meta = await readUploadedImageWithMeta(file, 2560);
+    const assetId = await registerAsset(meta.dataUrl);
+    const maxW = Math.round(project.width * 0.45);
+    const maxH = Math.round(project.height * 0.45);
+    const fitScale = Math.min(1, maxW / meta.width, maxH / meta.height);
+    const w = Math.max(64, Math.round(meta.width * fitScale));
+    const h = Math.max(64, Math.round(meta.height * fitScale));
+    const labelBase = file.name.replace(/\.[^.]+$/, '').slice(0, 18) || '自前画像';
+    addElement({
+      id: `img_${Math.random().toString(36).slice(2, 9)}`,
+      type: 'image',
+      label: `貼付:${labelBase}`,
+      x: Math.round((project.width - w) / 2),
+      y: Math.round((project.height - h) / 2),
+      width: w,
+      height: h,
+      rotation: 0,
+      opacity: 1,
+      visible: true,
+      locked: false,
+      assetId,
+      frameStyle: 'none',
+      borderRadius: 0,
+      borderColor: '#ffffff',
+      borderWidth: 0,
+      shadowEnabled: false,
+      cropX: 0,
+      cropY: 0,
+      cropZoom: 1,
+      brightness: 100,
+      contrast: 100,
+      blur: 0,
+    });
+  };
+
+  const handleFitCanvasToImage = () => {
+    const selectedImg = project.elements.find(
+      (el) => el.id === selectedId && el.type === 'image' && el.assetId
+    );
+    const firstImg =
+      selectedImg ?? project.elements.find((el) => el.type === 'image' && el.assetId);
+    const targetAssetId =
+      (firstImg && firstImg.type === 'image' ? firstImg.assetId : undefined) ??
+      (project.background.type === 'image' ? project.background.imageAssetId : undefined);
+    if (!targetAssetId || !assets[targetAssetId]) return;
+
+    const img = new Image();
+    img.onload = () => {
+      const nw = img.naturalWidth || img.width;
+      const nh = img.naturalHeight || img.height;
+      if (nw > 0 && nh > 0) {
+        setCanvasSize(nw, nh, 'original', firstImg ? firstImg.id : undefined);
+      }
+    };
+    img.src = assets[targetAssetId];
   };
 
   const handleBgPhotoUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
@@ -324,6 +390,28 @@ export const LeftToolRail: React.FC<LeftToolRailProps> = ({
                 <ImagePlus className="h-4 w-4 text-blue-600" />
                 背景全面にスクショを敷く
               </button>
+
+              <button
+                type="button"
+                onClick={() => stickerImageInputRef.current?.click()}
+                className="flex w-full items-center justify-center gap-2 rounded-xl border-2 border-indigo-200 bg-indigo-50/70 px-3 py-2.5 text-xs font-extrabold text-indigo-700 transition hover:border-indigo-400 hover:bg-indigo-100/70"
+              >
+                <span>🧩 自前画像・透過PNGをそのまま貼る</span>
+              </button>
+              <p className="text-[10.5px] leading-snug text-slate-500">
+                💡 自作ロゴ・切り抜きキャラ・透過PNGスタンプは枠なし＆背景透過のまま貼れます。PCなら <strong>Ctrl+V</strong> でそのまま貼り付けもOK！
+              </p>
+
+              {(project.elements.some((el) => el.type === 'image' && el.assetId) ||
+                (project.background.type === 'image' && project.background.imageAssetId)) && (
+                <button
+                  type="button"
+                  onClick={handleFitCanvasToImage}
+                  className="flex w-full items-center justify-center gap-1.5 rounded-xl border border-sky-300 bg-sky-50 px-3 py-2 text-xs font-extrabold text-sky-800 hover:bg-sky-100"
+                >
+                  📐 元のスクショサイズにキャンバスを合わせる
+                </button>
+              )}
             </div>
 
             <input
@@ -331,6 +419,14 @@ export const LeftToolRail: React.FC<LeftToolRailProps> = ({
               type="file"
               accept="image/*"
               onChange={handlePhotoUpload}
+              className="hidden"
+            />
+            <input
+              ref={stickerImageInputRef}
+              type="file"
+              accept="image/*"
+              aria-label="自前画像・透過PNGをそのまま貼る"
+              onChange={handleStickerImageUpload}
               className="hidden"
             />
 
@@ -656,10 +752,11 @@ export const LeftToolRail: React.FC<LeftToolRailProps> = ({
             </div>
 
             {/* カテゴリ絞り込みタブ（増えてもスッキリ探せる） */}
-            <div className="grid grid-cols-4 gap-1 rounded-xl bg-slate-100 p-1 text-[10.5px] font-bold">
+            <div className="flex flex-wrap gap-1 rounded-xl bg-slate-100 p-1 text-[10.5px] font-bold">
               {(
                 [
                   { id: 'all', label: 'すべて' },
+                  { id: 'custom', label: '✨自作・共有' },
                   { id: 'new-year', label: '🎍年末年始' },
                   { id: 'guild', label: '募集・SS' },
                   { id: 'decor', label: '枠・便利' },
@@ -669,7 +766,7 @@ export const LeftToolRail: React.FC<LeftToolRailProps> = ({
                   key={tab.id}
                   type="button"
                   onClick={() => setBadgeFilter(tab.id)}
-                  className={`whitespace-nowrap rounded-lg py-1 transition ${
+                  className={`flex-1 whitespace-nowrap rounded-lg px-2 py-1 transition ${
                     badgeFilter === tab.id
                       ? 'bg-white text-blue-700 shadow-2xs'
                       : 'text-slate-600 hover:text-slate-900'
@@ -679,6 +776,18 @@ export const LeftToolRail: React.FC<LeftToolRailProps> = ({
                 </button>
               ))}
             </div>
+
+            {badgeFilter === 'all' && (
+              <button
+                type="button"
+                onClick={() => setBadgeFilter('custom')}
+                className="w-full rounded-xl border border-indigo-200 bg-gradient-to-r from-indigo-50 to-sky-50 px-3 py-2 text-xs font-extrabold text-indigo-800 shadow-2xs transition hover:border-indigo-400 hover:from-indigo-100 hover:to-sky-100"
+              >
+                ✨ オリジナルバッジを作る・共有する（図形9種＋文字） →
+              </button>
+            )}
+
+            {badgeFilter === 'custom' && <BadgeStudioSection />}
 
             {/* 年末年始・年賀状イラスト装飾パーツ（年賀状モード時または年末年始タブで最上部に表示） */}
             {(badgeFilter === 'new-year' ||

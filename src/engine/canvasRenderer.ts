@@ -1278,17 +1278,23 @@ function drawInfoCardElement(
   ctx.restore();
 }
 
-function drawBadgeElement(ctx: CanvasRenderingContext2D, el: BadgeElement) {
+export function drawBadgeElement(ctx: CanvasRenderingContext2D, el: BadgeElement) {
   const { width, height } = el;
   ctx.save();
-  ctx.shadowColor = 'rgba(15, 23, 42, 0.35)';
-  ctx.shadowBlur = 12;
-  ctx.shadowOffsetX = 0;
-  ctx.shadowOffsetY = 4;
+  if (el.shadowEnabled !== false) {
+    ctx.shadowColor = 'rgba(15, 23, 42, 0.35)';
+    ctx.shadowBlur = 12;
+    ctx.shadowOffsetX = 0;
+    ctx.shadowOffsetY = 4;
+  }
 
-  if (el.shape === 'pill') {
+  const shape = el.shape || 'pill';
+  let textCenterY = height / 2 + 1;
+  let textMaxW = Math.max(40, width - 32);
+
+  if (shape === 'pill') {
     drawRoundedRectPath(ctx, 0, 0, width, height, height / 2);
-  } else if (el.shape === 'tag') {
+  } else if (shape === 'tag') {
     const notch = Math.min(24, height * 0.38);
     ctx.beginPath();
     ctx.moveTo(notch, 0);
@@ -1297,7 +1303,8 @@ function drawBadgeElement(ctx: CanvasRenderingContext2D, el: BadgeElement) {
     ctx.lineTo(notch, height);
     ctx.lineTo(0, height / 2);
     ctx.closePath();
-  } else if (el.shape === 'ribbon') {
+    textMaxW = Math.max(40, width - notch - 24);
+  } else if (shape === 'ribbon') {
     const cut = Math.min(20, width * 0.08);
     ctx.beginPath();
     ctx.moveTo(0, 0);
@@ -1307,16 +1314,101 @@ function drawBadgeElement(ctx: CanvasRenderingContext2D, el: BadgeElement) {
     ctx.lineTo(0, height);
     ctx.lineTo(cut, height / 2);
     ctx.closePath();
-  } else {
+    textMaxW = Math.max(40, width - cut * 2 - 20);
+  } else if (shape === 'diamond') {
     ctx.beginPath();
     ctx.moveTo(width / 2, 0);
     ctx.lineTo(width, height / 2);
     ctx.lineTo(width / 2, height);
     ctx.lineTo(0, height / 2);
     ctx.closePath();
+    textMaxW = Math.max(40, width * 0.62);
+  } else if (shape === 'circle') {
+    ctx.beginPath();
+    ctx.ellipse(width / 2, height / 2, width / 2, height / 2, 0, 0, Math.PI * 2);
+    ctx.closePath();
+    textMaxW = Math.max(40, width * 0.76);
+  } else if (shape === 'star') {
+    // 12頂点のギザギザ華やかシール星
+    const spikes = 12;
+    const cx = width / 2;
+    const cy = height / 2;
+    const outerRx = width / 2;
+    const outerRy = height / 2;
+    const innerRx = outerRx * 0.78;
+    const innerRy = outerRy * 0.78;
+    ctx.beginPath();
+    for (let i = 0; i < spikes * 2; i++) {
+      const angle = (i * Math.PI) / spikes - Math.PI / 2;
+      const rx = i % 2 === 0 ? outerRx : innerRx;
+      const ry = i % 2 === 0 ? outerRy : innerRy;
+      const px = cx + Math.cos(angle) * rx;
+      const py = cy + Math.sin(angle) * ry;
+      if (i === 0) ctx.moveTo(px, py);
+      else ctx.lineTo(px, py);
+    }
+    ctx.closePath();
+    textMaxW = Math.max(40, width * 0.64);
+  } else if (shape === 'shield') {
+    // ギルド紋章・エンブレム盾型
+    const topY = height * 0.08;
+    const shoulderY = height * 0.56;
+    ctx.beginPath();
+    ctx.moveTo(width / 2, 0);
+    ctx.lineTo(width * 0.96, topY);
+    ctx.lineTo(width * 0.92, shoulderY);
+    ctx.quadraticCurveTo(width * 0.86, height * 0.84, width / 2, height);
+    ctx.quadraticCurveTo(width * 0.14, height * 0.84, width * 0.08, shoulderY);
+    ctx.lineTo(width * 0.04, topY);
+    ctx.closePath();
+    textCenterY = height * 0.46;
+    textMaxW = Math.max(40, width * 0.72);
+  } else if (shape === 'heart') {
+    // ふっくらハート型
+    const cx = width / 2;
+    ctx.beginPath();
+    ctx.moveTo(cx, height * 0.24);
+    ctx.bezierCurveTo(width * 0.36, -height * 0.04, 0, height * 0.06, 0, height * 0.36);
+    ctx.bezierCurveTo(0, height * 0.66, width * 0.28, height * 0.82, cx, height);
+    ctx.bezierCurveTo(width * 0.72, height * 0.82, width, height * 0.66, width, height * 0.36);
+    ctx.bezierCurveTo(width, height * 0.06, width * 0.64, -height * 0.04, cx, height * 0.24);
+    ctx.closePath();
+    textCenterY = height * 0.48;
+    textMaxW = Math.max(40, width * 0.66);
+  } else if (shape === 'speech') {
+    // 吹き出し（左下しっぽ付き）
+    const tailH = Math.min(24, height * 0.24);
+    const bodyH = height - tailH;
+    const r = Math.min(20, bodyH / 2, width / 4);
+    const tailX = Math.max(r + 12, width * 0.26);
+    ctx.beginPath();
+    ctx.moveTo(r, 0);
+    ctx.lineTo(width - r, 0);
+    ctx.quadraticCurveTo(width, 0, width, r);
+    ctx.lineTo(width, bodyH - r);
+    ctx.quadraticCurveTo(width, bodyH, width - r, bodyH);
+    ctx.lineTo(tailX + 18, bodyH);
+    ctx.lineTo(tailX - 6, height);
+    ctx.lineTo(tailX - 2, bodyH);
+    ctx.lineTo(r, bodyH);
+    ctx.quadraticCurveTo(0, bodyH, 0, bodyH - r);
+    ctx.lineTo(0, r);
+    ctx.quadraticCurveTo(0, 0, r, 0);
+    ctx.closePath();
+    textCenterY = bodyH / 2 + 1;
+    textMaxW = Math.max(40, width - 32);
+  } else {
+    drawRoundedRectPath(ctx, 0, 0, width, height, height / 2);
   }
 
-  ctx.fillStyle = el.bgColor;
+  if (el.bgColor2) {
+    const grad = ctx.createLinearGradient(0, 0, width, height);
+    grad.addColorStop(0, el.bgColor);
+    grad.addColorStop(1, el.bgColor2);
+    ctx.fillStyle = grad;
+  } else {
+    ctx.fillStyle = el.bgColor;
+  }
   ctx.fill();
   ctx.shadowColor = 'transparent';
   ctx.shadowBlur = 0;
@@ -1324,6 +1416,7 @@ function drawBadgeElement(ctx: CanvasRenderingContext2D, el: BadgeElement) {
   if (el.borderWidth > 0) {
     ctx.lineWidth = el.borderWidth;
     ctx.strokeStyle = el.borderColor;
+    ctx.lineJoin = 'round';
     ctx.stroke();
   }
 
@@ -1331,9 +1424,36 @@ function drawBadgeElement(ctx: CanvasRenderingContext2D, el: BadgeElement) {
   ctx.font = `700 ${el.fontSize}px "${el.fontFamily}", "M PLUS Rounded 1c", sans-serif`;
   ctx.textAlign = 'center';
   ctx.textBaseline = 'middle';
-  ctx.fillText(el.text, width / 2, height / 2 + 1, width - 32);
+
+  const lines = (el.text || '').split('\n');
+  if (lines.length <= 1) {
+    ctx.fillText(el.text || '', width / 2, textCenterY, textMaxW);
+  } else {
+    const lineH = Math.round(el.fontSize * 1.18);
+    const totalH = (lines.length - 1) * lineH;
+    const startY = textCenterY - totalH / 2;
+    lines.forEach((line, idx) => {
+      ctx.fillText(line, width / 2, startY + idx * lineH, textMaxW);
+    });
+  }
 
   ctx.restore();
+}
+
+/** バッジ1個を背景透過のPNGスタンプとして出力する（共有・他ツール利用向け） */
+export function renderBadgeToTransparentPngDataUrl(el: BadgeElement): string {
+  const pad = 20;
+  const canvas = document.createElement('canvas');
+  canvas.width = Math.max(64, Math.round(el.width + pad * 2));
+  canvas.height = Math.max(64, Math.round(el.height + pad * 2));
+  const ctx = canvas.getContext('2d');
+  if (!ctx) return '';
+  ctx.clearRect(0, 0, canvas.width, canvas.height);
+  ctx.save();
+  ctx.translate(pad, pad);
+  drawBadgeElement(ctx, el);
+  ctx.restore();
+  return canvas.toDataURL('image/png');
 }
 
 function drawShapeElement(ctx: CanvasRenderingContext2D, el: ShapeElement) {

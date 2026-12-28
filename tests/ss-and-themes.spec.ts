@@ -332,4 +332,96 @@ test.describe('新機能検証：募集要項8種デザイン＆SS集会・撮�
 
     expect(errors).toEqual([]);
   });
+
+  test('7. v1.8機能：元SSサイズ開始・透過PNG自前画像貼り付け・オリジナルバッジ作成（9種）＆共有コード取り込み', async ({
+    page,
+  }) => {
+    const errors: string[] = [];
+    page.on('pageerror', (e) => errors.push(e.message));
+    await page.setViewportSize({ width: 1440, height: 900 });
+    await page.goto(TARGET_URL, { waitUntil: 'domcontentloaded' });
+
+    // 1. 特殊な比率（640x320・2:1）の実PNGと透過PNGステッカーをブラウザ内Canvasから生成
+    const { widePngBytes, stickerPngBytes } = await page.evaluate(async () => {
+      const makePng = async (w: number, h: number, transparent: boolean) => {
+        const c = document.createElement('canvas');
+        c.width = w;
+        c.height = h;
+        const ctx = c.getContext('2d')!;
+        if (!transparent) {
+          ctx.fillStyle = '#1d4ed8';
+          ctx.fillRect(0, 0, w, h);
+        }
+        ctx.fillStyle = '#fbbf24';
+        ctx.beginPath();
+        ctx.arc(w / 2, h / 2, Math.min(w, h) * 0.35, 0, Math.PI * 2);
+        ctx.fill();
+        const blob = await new Promise<Blob | null>((res) => c.toBlob(res, 'image/png'));
+        const buf = await blob!.arrayBuffer();
+        return Array.from(new Uint8Array(buf));
+      };
+      return {
+        widePngBytes: await makePng(640, 320, false),
+        stickerPngBytes: await makePng(160, 160, true),
+      };
+    });
+
+    // 2. ホームの「元のSSサイズから始める」で 640x320 のままエディタが開くこと
+    await expect(page.getByRole('button', { name: /元のSSサイズから始める/ })).toBeVisible();
+    await page.getByLabel('元のSSサイズから始める画像を選択').setInputFiles({
+      name: 'ultrawide_ss.png',
+      mimeType: 'image/png',
+      buffer: Buffer.from(widePngBytes),
+    });
+
+    const canvas = page.locator('canvas').first();
+    await expect(canvas).toBeVisible();
+    const dims = await canvas.evaluate((c: HTMLCanvasElement) => ({ w: c.width, h: c.height }));
+    expect(dims).toEqual({ w: 640, h: 320 });
+    await expect(page.getByLabel('画像の縦横比')).toHaveValue('original');
+
+    // 3. スクショタブから自前の透過PNG画像をそのまま貼り付けできること
+    await page.getByRole('tab', { name: 'スクショ', exact: true }).click();
+    const beforeSticker = await canvas.evaluate((c: HTMLCanvasElement) => c.toDataURL('image/png'));
+    await page.getByLabel('自前画像・透過PNGをそのまま貼る').setInputFiles({
+      name: 'my_guild_logo.png',
+      mimeType: 'image/png',
+      buffer: Buffer.from(stickerPngBytes),
+    });
+    await page.waitForTimeout(150);
+    const afterSticker = await canvas.evaluate((c: HTMLCanvasElement) => c.toDataURL('image/png'));
+    expect(afterSticker).not.toBe(beforeSticker);
+
+    // 4. バッジタブ → ✨自作・共有 でオリジナルバッジ作成（星シール＋文字）→ キャンバス配置＆マイバッジ保存
+    await page.getByRole('tab', { name: 'バッジ', exact: true }).click();
+    await page.getByRole('button', { name: '✨自作・共有' }).click();
+    await page.getByLabel('自作バッジの文字').fill('星詠み認定');
+    await page.getByRole('button', { name: '星シール' }).click();
+    await page.getByRole('button', { name: 'キャンバスに配置' }).click();
+    await page.waitForTimeout(120);
+    const afterCustomBadge = await canvas.evaluate((c: HTMLCanvasElement) =>
+      c.toDataURL('image/png')
+    );
+    expect(afterCustomBadge).not.toBe(afterSticker);
+
+    // マイバッジ保存 → 共有コード生成 → 削除 → 共有コード貼り付けで復元取り込みできること
+    await page.getByRole('button', { name: 'マイバッジ保存', exact: true }).click();
+    await expect(page.getByText('⭐ マイバッジ（1個）')).toBeVisible();
+    await page.getByLabel('星詠み認定の共有コードをコピー').click();
+    const shareCodeInput = page.getByLabel('生成されたバッジ共有コード');
+    await expect(shareCodeInput).toBeVisible();
+    const shareCode = await shareCodeInput.inputValue();
+    expect(shareCode.startsWith('RESOPALE-BADGE-v1:')).toBe(true);
+
+    // 削除して0個にしてから、共有コード入力欄から取り込み復元できることを検証
+    await page.getByLabel('星詠み認定を削除').click();
+    await expect(page.getByText('⭐ マイバッジ（0個）')).toBeVisible();
+
+    await page.getByLabel('バッジ共有コードを入力').fill(shareCode);
+    await page.getByRole('button', { name: 'コードを取り込む' }).click();
+    await expect(page.getByText('⭐ マイバッジ（1個）')).toBeVisible();
+    await expect(page.getByText(/1個のバッジを取り込み/)).toBeVisible();
+
+    expect(errors).toEqual([]);
+  });
 });
