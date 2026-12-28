@@ -789,6 +789,17 @@ const ImageInspector: React.FC<{
         {el.assetId ? '別のスクショに差し替える' : 'スクショを選ぶ'}
       </button>
 
+      {Math.abs(el.rotation) === 90 && (
+        <button
+          type="button"
+          onClick={() => onChange({ rotation: -el.rotation }, true)}
+          className="w-full rounded-lg border border-blue-200 bg-blue-50 px-3 py-2 text-xs font-bold text-blue-800 hover:bg-blue-100"
+        >
+          写真が逆さのときは180度回転
+        </button>
+      )}
+
+
       {/* ワンクリック写真フィルター（カテゴリ＆色見本スウォッチ付きで直感選択） */}
       <div className="space-y-2 border-t border-slate-200 pt-3">
         <div className="flex items-center justify-between gap-1">
@@ -1293,21 +1304,35 @@ const InfoCardInspector: React.FC<{
 
       <div className="space-y-2 border-t border-slate-200 pt-3">
         <label className="flex items-center justify-between text-xs font-bold text-slate-700">
-          <span>{mode === 'ss-event' ? '注意事項タグを表示' : '活動タグ（ギルドハント等）を表示'}</span>
+          <span>{mode === 'ss-event' ? '注意事項だけを大きく表示' : '活動だけを大きく表示'}</span>
           <input
             type="checkbox"
-            checked={el.showActivities}
-            onChange={(e) => onChange({ showActivities: e.target.checked }, true)}
+            checked={el.tagsOnly ?? false}
+            onChange={(e) => onChange({ tagsOnly: e.target.checked }, true)}
           />
         </label>
-        <label className="flex items-center justify-between text-xs font-bold text-slate-700">
-          <span>ひとことPR枠を表示</span>
-          <input
-            type="checkbox"
-            checked={el.showMessage}
-            onChange={(e) => onChange({ showMessage: e.target.checked }, true)}
-          />
-        </label>
+        {el.tagsOnly ? (
+          <p className="text-xs text-slate-600">募集要項で選択した項目が並びます。</p>
+        ) : (
+          <>
+            <label className="flex items-center justify-between text-xs font-bold text-slate-700">
+              <span>{mode === 'ss-event' ? '注意事項タグを表示' : '活動タグ（ギルドハント等）を表示'}</span>
+              <input
+                type="checkbox"
+                checked={el.showActivities}
+                onChange={(e) => onChange({ showActivities: e.target.checked }, true)}
+              />
+            </label>
+            <label className="flex items-center justify-between text-xs font-bold text-slate-700">
+              <span>ひとことPR枠を表示</span>
+              <input
+                type="checkbox"
+                checked={el.showMessage}
+                onChange={(e) => onChange({ showMessage: e.target.checked }, true)}
+              />
+            </label>
+          </>
+        )}
       </div>
     </div>
   );

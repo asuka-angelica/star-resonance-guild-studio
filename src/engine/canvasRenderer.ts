@@ -1107,6 +1107,45 @@ function drawInfoCardElement(
     clearTextShadow();
   }
 
+  // 活動メニューと撮影のしおりはフォームの選択順をそのまま使う
+  if (el.tagsOnly) {
+    const entries = mode === 'ss-event' ? ssEventInfo.notes : guildInfo.activities;
+    if (entries.length > 0) {
+      const columns = mode === 'guild' && entries.length > 1 ? 2 : 1;
+      const cellWidth = Math.max(1, (width - 2 * pad) / columns);
+      const cellHeight = Math.max(1, (height - pad - cursorY) / Math.ceil(entries.length / columns));
+      const size = Math.min(el.fontSize, cellHeight * 0.64, cellWidth / 4);
+      ctx.beginPath();
+      ctx.rect(0, 0, width, height);
+      ctx.clip();
+      ctx.textBaseline = 'middle';
+      ctx.textAlign = 'left';
+      ctx.font = `700 ${size}px "${el.fontFamily}", sans-serif`;
+      entries.forEach((entry, i) => {
+        const x = contentLeft + (i % columns) * cellWidth;
+        const y = cursorY + (Math.floor(i / columns) + 0.5) * cellHeight;
+        ctx.fillStyle = el.accentColor;
+        if (mode === 'guild') {
+          drawRoundedRectPath(ctx, x + 5, y - size * 0.46, size * 0.92, size * 0.92, size / 5);
+          ctx.fill();
+          ctx.fillStyle = el.bgColor;
+          ctx.textAlign = 'center';
+          ctx.fillText(String(i + 1), x + 5 + size * 0.46, y, size * 0.65);
+          ctx.textAlign = 'left';
+        } else {
+          ctx.beginPath();
+          ctx.arc(x + size * 0.52, y, size * 0.17, 0, Math.PI * 2);
+          ctx.fill();
+        }
+        ctx.fillStyle = el.textColor;
+        ctx.fillText(entry, x + size * 1.45, y, Math.max(1, cellWidth - size * 1.8));
+      });
+    }
+    ctx.restore();
+    return;
+  }
+
+
   // 3. 項目行の描画
   const rows = el.syncWithGuildInfo
     ? mode === 'ss-event'

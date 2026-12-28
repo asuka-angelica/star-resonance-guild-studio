@@ -333,6 +333,8 @@ export interface InfoCardElement extends BaseElement {
   /** ギルド募集要項 か SS集会・撮影会要項 か */
   cardMode?: 'guild' | 'ss-event';
   syncWithGuildInfo: boolean;
+  /** 活動・注意事項のみを拡大表示するカード */
+  tagsOnly?: boolean;
   showActivities: boolean;
   showMessage: boolean;
   customRows: InfoRow[];
