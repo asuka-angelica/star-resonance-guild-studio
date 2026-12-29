@@ -1,5 +1,10 @@
-import { DESIGN_THEMES, createThemeOrnament } from './designThemes';
+import { DESIGN_THEMES } from './designThemes';
 import { INFO_CARD_THEME_PRESETS } from './infoCardThemes';
+import {
+  addPostThemeOrnaments,
+  applyThemePhotoLayout,
+  getThemePhotoGeometry,
+} from './themeLayouts';
 import { photoStories } from './photoStories';
 import { portraitTemplates } from './portraitTemplates';
 import { occasionTemplates } from './occasionTemplates';
@@ -118,24 +123,28 @@ function buildDesignTemplates(): TemplateDefinition[] {
           const elements: CanvasElement[] = [];
           const journal = theme.id === 'botanical-journey';
           const digital = theme.id === 'digital-pop';
-          const photoHeight = free ? 950 : event ? 816 : 528;
-          const photoY = free ? 65 : event ? 215 : 164;
+          const { inset, photoHeight, photoY, borderRadius, titleAlign } = getThemePhotoGeometry(
+            theme,
+            free,
+            event,
+            height
+          );
           elements.push({
             id: uid('img'),
             type: 'image',
             label: 'メインスクショ',
             assetId: '',
             placeholderLabel: 'スクショを追加',
-            x: 54,
+            x: inset,
             y: photoY,
-            width: width - 108,
+            width: width - inset * 2,
             height: photoHeight,
             rotation: journal ? -1.5 : digital ? -2 : 0,
             opacity: 1,
             visible: true,
             locked: false,
             frameStyle: theme.id === 'sugar-dream' && !free ? 'rounded' : theme.frame,
-            borderRadius: theme.id === 'sugar-dream' ? 100 : 24,
+            borderRadius,
             borderColor: digital ? edge : ink,
             borderWidth: 8,
             shadowEnabled: true,
@@ -148,24 +157,24 @@ function buildDesignTemplates(): TemplateDefinition[] {
             photoFilter: theme.filters[index],
             filterIntensity: 75,
           });
-          // 旅の記録の自由加工は、2枚目を小さな記念写真として重ねる
+          const layoutCtx = {
+            theme,
+            index,
+            free,
+            event,
+            width,
+            height,
+            photoY,
+            photoHeight,
+            ink,
+            edge,
+            uid,
+          };
           const mainPhoto = elements[0];
-          if (journal && free && mainPhoto.type === 'image') {
-            elements.push({
-              ...mainPhoto,
-              id: uid('img'),
-              label: 'サブスクショ',
-              placeholderLabel: '2枚目のスクショ',
-              x: 618,
-              y: 690,
-              width: 396,
-              height: 312,
-              rotation: 7,
-              frameStyle: 'polaroid',
-              borderColor: '#ffffff',
-              photoFilter: 'honey-tea',
-            });
-          }
+          const hasPreOrnaments =
+            mainPhoto.type === 'image'
+              ? applyThemePhotoLayout(mainPhoto, elements, layoutCtx)
+              : false;
           if (!free) {
             elements.push(createBaseText({
               label: event ? 'イベント名' : 'ギルド名',
@@ -179,7 +188,7 @@ function buildDesignTemplates(): TemplateDefinition[] {
               fontFamily: theme.font,
               fontWeight: theme.id === 'quest-board' || journal ? 700 : 400,
               rotation: digital || theme.id === 'sugar-dream' ? -2 : 0,
-              align: journal ? 'left' : 'center',
+              align: titleAlign,
               color: ink,
               textTexture: theme.texture,
               innerStrokeColor: edge,
@@ -209,9 +218,9 @@ function buildDesignTemplates(): TemplateDefinition[] {
               ...preset.patch,
             });
           }
-          const ornamentX = journal ? 36 : 892;
-          elements.push(createThemeOrnament(theme, ornamentX, photoY + photoHeight - 112, 146));
-          if (free) elements.push(createThemeOrnament(theme, 26, 18, 136));
+          if (!hasPreOrnaments) {
+            addPostThemeOrnaments(elements, layoutCtx);
+          }
           return {
             id: uid('proj'),
             name: free ? preset.name : `${title} ${mode}`,

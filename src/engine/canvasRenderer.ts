@@ -265,7 +265,7 @@ function drawImageElement(
       const bottomR = Math.min(18, el.borderRadius || 10);
       ctx.beginPath();
       ctx.moveTo(0, archR);
-      ctx.arc(width / 2, archR, archR, Math.PI, 0, false);
+      ctx.ellipse(width / 2, archR, width / 2, archR, 0, Math.PI, 0);
       ctx.lineTo(width, height - bottomR);
       ctx.arcTo(width, height, width - bottomR, height, bottomR);
       ctx.lineTo(bottomR, height);

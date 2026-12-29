@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from 'react';
-import { BookmarkCheck, BookmarkPlus, Camera, Check, Palette, PlusCircle, Users } from 'lucide-react';
+import { BookmarkCheck, BookmarkPlus, Camera, Check, Palette, PlusCircle, Search, Users } from 'lucide-react';
 import { SS_EVENT_NOTES, STAR_RESONANCE_ACTIVITIES } from '../constants/badges';
 import { INFO_CARD_THEME_PRESETS, InfoCardThemePreset } from '../constants/infoCardThemes';
 import { DESIGN_THEMES } from '../constants/designThemes';
@@ -16,14 +16,20 @@ export const GuildInfoForm: React.FC = () => {
   const [hasPreset, setHasPreset] = useState(false);
   const [feedback, setFeedback] = useState<string | null>(null);
   const [cardThemeTab, setCardThemeTab] = useState<'all' | 'classic' | 'theme'>('all');
+  const [cardThemeSearch, setCardThemeSearch] = useState('');
   const designThemeIds = new Set(DESIGN_THEMES.map((t) => t.id));
-  const visibleCardThemes = INFO_CARD_THEME_PRESETS.filter((p) =>
-    cardThemeTab === 'all'
-      ? true
-      : cardThemeTab === 'theme'
-        ? designThemeIds.has(p.id)
-        : !designThemeIds.has(p.id)
-  );
+  const themeQuery = cardThemeSearch.trim().toLowerCase();
+  const visibleCardThemes = INFO_CARD_THEME_PRESETS.filter((p) => {
+    const matchesTab =
+      cardThemeTab === 'all'
+        ? true
+        : cardThemeTab === 'theme'
+          ? designThemeIds.has(p.id)
+          : !designThemeIds.has(p.id);
+    if (!matchesTab) return false;
+    if (!themeQuery) return true;
+    return `${p.name} ${p.vibe} ${p.description}`.toLowerCase().includes(themeQuery);
+  });
 
   useEffect(() => {
     loadMyGuildPreset().then((p) => setHasPreset(Boolean(p)));
@@ -163,18 +169,18 @@ export const GuildInfoForm: React.FC = () => {
         </button>
       </div>
 
-      {/* ワンクリック カードデザイン切替（14種類・分類＋スクロール枠でコンパクト表示） */}
+      {/* ワンクリック カードデザイン切替（分類＋検索＋スクロール枠でコンパクト表示） */}
       <div className="space-y-2 rounded-xl border border-slate-200 bg-slate-50/80 p-2.5">
         <div className="flex items-center gap-1.5 text-xs font-extrabold text-slate-800">
           <Palette className="h-3.5 w-3.5 text-blue-600" />
-          <span>要項カードのデザイン（14種類・透過対応）</span>
+          <span>要項カードのデザイン（{INFO_CARD_THEME_PRESETS.length}種類・透過対応）</span>
         </div>
         <div className="grid grid-cols-3 gap-1 rounded-lg bg-slate-200/70 p-0.5 text-[10px] font-bold">
           {(
             [
               { id: 'all', label: `すべて(${INFO_CARD_THEME_PRESETS.length})` },
               { id: 'classic', label: '定番・透過(9)' },
-              { id: 'theme', label: 'テーマ別(5)' },
+              { id: 'theme', label: `テーマ別(${DESIGN_THEMES.length})` },
             ] as const
           ).map((t) => (
             <button
@@ -188,6 +194,17 @@ export const GuildInfoForm: React.FC = () => {
               {t.label}
             </button>
           ))}
+        </div>
+        <div className="relative">
+          <Search className="pointer-events-none absolute left-2 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-slate-400" />
+          <input
+            type="text"
+            value={cardThemeSearch}
+            onChange={(e) => setCardThemeSearch(e.target.value)}
+            placeholder="デザイン名・雰囲気でさがす"
+            aria-label="要項カードデザインを検索"
+            className="w-full rounded-lg border border-slate-200 bg-white py-1 pl-7 pr-2 text-[11px] text-slate-800 placeholder:text-slate-400 focus:border-blue-500 focus:outline-none"
+          />
         </div>
         <div className="max-h-[216px] overflow-y-auto pr-1">
           <div className="grid grid-cols-2 gap-1.5">

@@ -59,6 +59,7 @@ export const HomeView: React.FC<HomeViewProps> = ({ onOpenProject }) => {
     'all' | 'poster' | 'recruit' | 'ss-event' | 'new-year' | 'free' | 'collection' | 'scene' | 'magazine'
   >('all');
   const [themeSubFilter, setThemeSubFilter] = useState<'all' | InfoCardTheme>('all');
+  const [showAllThemesInAllTab, setShowAllThemesInAllTab] = useState(false);
   const [ratioFilter, setRatioFilter] = useState<'all' | AspectRatio>('all');
   const [templateSearch, setTemplateSearch] = useState('');
   const [showGuide, setShowGuide] = useState(false);
@@ -70,22 +71,55 @@ export const HomeView: React.FC<HomeViewProps> = ({ onOpenProject }) => {
   const [retouchFile, setRetouchFile] = useState<File>();
   const originalSsInputRef = useRef<HTMLInputElement>(null);
 
-  // テンプレートの実物Canvas縮小プレビューを保存済み作品読み込み完了後に段階生成＆キャッシュ
+  // 現在表示中のテンプレートを優先して実物Canvas縮小プレビューを段階生成＆キャッシュ
   useEffect(() => {
     if (!savedReady) return;
     let cancelled = false;
     const timers: number[] = [];
 
+    const displayedIds = new Set<string>();
+    const activeFiltered = TEMPLATES.filter((t) => {
+      const matchesCat =
+        filter === 'collection'
+          ? !!t.designTheme
+          : filter === 'magazine'
+            ? t.collectionGroup === 'magazine'
+            : filter === 'scene'
+              ? t.collectionGroup === 'scene'
+              : filter === 'all' || t.category === filter;
+      if (!matchesCat) return false;
+      if (filter === 'collection' && themeSubFilter !== 'all' && t.designTheme !== themeSubFilter) {
+        return false;
+      }
+      if (ratioFilter !== 'all' && t.aspectRatio !== ratioFilter) return false;
+      const q = templateSearch.trim().toLowerCase();
+      if (q) {
+        const hay = `${t.name} ${t.description} ${t.tags.join(' ')} ${t.aspectRatio}`.toLowerCase();
+        if (!hay.includes(q)) return false;
+      }
+      return true;
+    });
+
+    const visibleThemeIds =
+      filter === 'all' && !showAllThemesInAllTab && !templateSearch.trim() && ratioFilter === 'all'
+        ? new Set(DESIGN_THEMES.slice(0, 6).map((th) => th.id))
+        : null;
+
+    const priorityTemplates = activeFiltered.filter(
+      (tpl) => !visibleThemeIds || !tpl.designTheme || visibleThemeIds.has(tpl.designTheme)
+    );
+    priorityTemplates.forEach((t) => displayedIds.add(t.id));
+
     const renderIncrementally = (forceAll: boolean) => {
       const queue = forceAll
-        ? [...TEMPLATES]
-        : TEMPLATES.filter((tpl) => !cachedTemplateThumbs[tpl.id]);
+        ? [...priorityTemplates]
+        : priorityTemplates.filter((tpl) => !cachedTemplateThumbs[tpl.id]);
       if (queue.length === 0) return;
 
       let idx = 0;
       const step = () => {
         if (cancelled) return;
-        const batchEnd = Math.min(queue.length, idx + 6);
+        const batchEnd = Math.min(queue.length, idx + 8);
         const nextMap: Record<string, string> = { ...cachedTemplateThumbs };
         for (; idx < batchEnd; idx++) {
           const tpl = queue[idx];
@@ -98,7 +132,7 @@ export const HomeView: React.FC<HomeViewProps> = ({ onOpenProject }) => {
         cachedTemplateThumbs = nextMap;
         setTemplateThumbs(nextMap);
         if (idx < queue.length) {
-          const t = window.setTimeout(step, 12);
+          const t = window.setTimeout(step, 10);
           timers.push(t);
         }
       };
@@ -123,7 +157,7 @@ export const HomeView: React.FC<HomeViewProps> = ({ onOpenProject }) => {
       cancelled = true;
       timers.forEach((t) => window.clearTimeout(t));
     };
-  }, [savedReady]);
+  }, [savedReady, filter, themeSubFilter, ratioFilter, templateSearch, showAllThemesInAllTab]);
 
   const refreshList = async () => {
     try {
@@ -544,7 +578,7 @@ export const HomeView: React.FC<HomeViewProps> = ({ onOpenProject }) => {
                 </div>
                 <h3 className="text-lg font-extrabold text-slate-900">メンバー募集カード</h3>
                 <p className="mt-1.5 text-sm leading-relaxed text-slate-600">
-                  透過ガラス・かわいい・ポップ・和風・雑誌風など14種の要項デザインでギルドIDや活動内容を整理！
+                  透過ガラス・かわいい・ポップ・和風・雑誌風など{INFO_CARD_THEME_PRESETS.length}種の要項デザインでギルドIDや活動内容を整理！
                 </p>
               </div>
               <span className="mt-4 inline-flex items-center text-sm font-bold text-indigo-600 group-hover:translate-x-1 transition">
@@ -797,7 +831,7 @@ export const HomeView: React.FC<HomeViewProps> = ({ onOpenProject }) => {
                   { id: 'ss-event', label: 'SS集会・撮影会' },
                   { id: 'scene', label: 'シーン別・交流' },
                   { id: 'magazine', label: '📖 雑誌風' },
-                  { id: 'collection', label: 'テーマ別（5種）' },
+                  { id: 'collection', label: `テーマ別（${DESIGN_THEMES.length}種）` },
                   { id: 'new-year', label: '🎍 年賀状' },
                   { id: 'free', label: '自由加工・白紙' },
                 ] as const
@@ -870,45 +904,51 @@ export const HomeView: React.FC<HomeViewProps> = ({ onOpenProject }) => {
             </div>
           </div>
 
-          {/* テーマ別選択時のクイック絞り込みピル */}
+          {/* テーマ別選択時のクイック絞り込みピル（コンパクトスクロール枠） */}
           {filter === 'collection' && (
-            <div className="flex flex-wrap items-center gap-1.5 rounded-2xl border border-indigo-200/80 bg-indigo-50/50 px-3.5 py-2.5">
-              <span className="mr-1 text-[11px] font-extrabold text-indigo-900">テーマで絞る:</span>
-              <button
-                type="button"
-                onClick={() => setThemeSubFilter('all')}
-                className={`rounded-full px-2.5 py-1 text-[11px] font-bold transition ${
-                  themeSubFilter === 'all'
-                    ? 'bg-indigo-600 text-white shadow-2xs'
-                    : 'bg-white text-slate-700 hover:bg-indigo-100'
-                }`}
-              >
-                全5テーマ (15)
-              </button>
-              {DESIGN_THEMES.map((theme) => {
-                const preset = INFO_CARD_THEME_PRESETS.find((p) => p.id === theme.id);
-                const active = themeSubFilter === theme.id;
-                return (
-                  <button
-                    key={theme.id}
-                    type="button"
-                    onClick={() => setThemeSubFilter(theme.id)}
-                    className={`inline-flex items-center gap-1.5 rounded-full border px-2.5 py-1 text-[11px] font-bold transition ${
-                      active
-                        ? 'border-indigo-600 bg-indigo-600 text-white shadow-2xs'
-                        : 'border-slate-200 bg-white text-slate-700 hover:border-indigo-300'
-                    }`}
-                  >
-                    <span
-                      className="h-2.5 w-2.5 rounded-full border border-slate-300/80"
-                      style={{
-                        background: `linear-gradient(135deg, ${preset?.swatchBg ?? theme.colors[0]} 50%, ${preset?.swatchAccent ?? theme.colors[2]} 50%)`,
-                      }}
-                    />
-                    {preset?.name ?? theme.label}
-                  </button>
-                );
-              })}
+            <div className="space-y-2 rounded-2xl border border-indigo-200/80 bg-indigo-50/50 px-3.5 py-2.5">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <span className="text-[11px] font-extrabold text-indigo-900">
+                  テーマで絞る（全{DESIGN_THEMES.length}テーマ・上の検索欄でも絞り込めます）
+                </span>
+                <button
+                  type="button"
+                  onClick={() => setThemeSubFilter('all')}
+                  className={`rounded-full px-2.5 py-1 text-[11px] font-bold transition ${
+                    themeSubFilter === 'all'
+                      ? 'bg-indigo-600 text-white shadow-2xs'
+                      : 'bg-white text-slate-700 hover:bg-indigo-100'
+                  }`}
+                >
+                  全{DESIGN_THEMES.length}テーマ ({DESIGN_THEMES.length * 3})
+                </button>
+              </div>
+              <div className="flex max-h-[108px] flex-wrap items-center gap-1.5 overflow-y-auto pr-1">
+                {DESIGN_THEMES.map((theme) => {
+                  const preset = INFO_CARD_THEME_PRESETS.find((p) => p.id === theme.id);
+                  const active = themeSubFilter === theme.id;
+                  return (
+                    <button
+                      key={theme.id}
+                      type="button"
+                      onClick={() => setThemeSubFilter(theme.id)}
+                      className={`inline-flex items-center gap-1.5 rounded-full border px-2.5 py-1 text-[11px] font-bold transition ${
+                        active
+                          ? 'border-indigo-600 bg-indigo-600 text-white shadow-2xs'
+                          : 'border-slate-200 bg-white text-slate-700 hover:border-indigo-300'
+                      }`}
+                    >
+                      <span
+                        className="h-2.5 w-2.5 rounded-full border border-slate-300/80"
+                        style={{
+                          background: `linear-gradient(135deg, ${preset?.swatchBg ?? theme.colors[0]} 50%, ${preset?.swatchAccent ?? theme.colors[2]} 50%)`,
+                        }}
+                      />
+                      {preset?.name ?? theme.label}
+                    </button>
+                  );
+                })}
+              </div>
             </div>
           )}
 
@@ -998,13 +1038,13 @@ export const HomeView: React.FC<HomeViewProps> = ({ onOpenProject }) => {
                 </div>
               )}
 
-              {/* 世界観テーマ別（5種）：テーマごとに「ギルド募集(4:5) / SS集会(9:16) / 自由加工(1:1)」の3枚1行でスッキリ整理 */}
+              {/* 世界観テーマ別：テーマごとに「ギルド募集(4:5) / SS集会(9:16) / 自由加工(1:1)」の3枚1行でスッキリ整理 */}
               <div className="space-y-5">
                 {filter === 'all' && (
                   <div className="flex flex-wrap items-center justify-between gap-2 border-t border-slate-200 pt-5">
                     <div>
                       <h3 className="text-base font-extrabold text-indigo-950">
-                        🎨 世界観テーマ別コレクション（全15種：5テーマ×3サイズ）
+                        🎨 世界観テーマ別コレクション（全{DESIGN_THEMES.length * 3}種：{DESIGN_THEMES.length}テーマ×3サイズ）
                       </h3>
                       <p className="text-xs text-slate-500">
                         テーマごとに「ギルド募集（4:5）」「SS集会（9:16）」「自由加工（1:1）」の3種類をそろえています。
@@ -1015,12 +1055,12 @@ export const HomeView: React.FC<HomeViewProps> = ({ onOpenProject }) => {
                       onClick={() => setFilter('collection')}
                       className="rounded-lg border border-indigo-200 bg-indigo-50 px-3 py-1.5 text-xs font-extrabold text-indigo-700 hover:bg-indigo-100"
                     >
-                      テーマ別に絞り込む →
+                      テーマ別（{DESIGN_THEMES.length}種）で探す →
                     </button>
                   </div>
                 )}
 
-                {themeGroups.map((group) => (
+                {(filter === 'all' && !showAllThemesInAllTab ? themeGroups.slice(0, 6) : themeGroups).map((group) => (
                   <div
                     key={group.id}
                     className="space-y-3 rounded-2xl border border-slate-200/80 bg-white/75 p-4 shadow-2xs"
@@ -1050,6 +1090,25 @@ export const HomeView: React.FC<HomeViewProps> = ({ onOpenProject }) => {
                     </div>
                   </div>
                 ))}
+
+                {filter === 'all' && !showAllThemesInAllTab && themeGroups.length > 6 && (
+                  <div className="flex flex-wrap items-center justify-center gap-3 rounded-2xl border border-dashed border-indigo-200 bg-indigo-50/40 p-5 text-center">
+                    <button
+                      type="button"
+                      onClick={() => setShowAllThemesInAllTab(true)}
+                      className="rounded-xl bg-indigo-600 px-5 py-2.5 text-xs font-extrabold text-white shadow-xs transition hover:bg-indigo-700"
+                    >
+                      残り{themeGroups.length - 6}テーマ（{(themeGroups.length - 6) * 3}種）をすべて表示
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setFilter('collection')}
+                      className="rounded-xl border border-indigo-300 bg-white px-4 py-2.5 text-xs font-extrabold text-indigo-700 transition hover:bg-indigo-50"
+                    >
+                      テーマ別タブでピルから探す →
+                    </button>
+                  </div>
+                )}
               </div>
             </div>
           ) : (

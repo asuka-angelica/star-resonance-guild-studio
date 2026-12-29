@@ -1204,17 +1204,25 @@ const InfoCardInspector: React.FC<{
 }> = ({ el, onJumpGuildForm, onChange }) => {
   const mode = el.cardMode ?? 'guild';
   const [cardThemeTab, setCardThemeTab] = useState<'all' | 'classic' | 'theme'>('all');
+  const [cardThemeSearch, setCardThemeSearch] = useState('');
   const designThemeIds = new Set(DESIGN_THEMES.map((t) => t.id));
-  const visibleCardThemes = INFO_CARD_THEME_PRESETS.filter((p) =>
-    cardThemeTab === 'all'
-      ? true
-      : cardThemeTab === 'theme'
-        ? designThemeIds.has(p.id)
-        : !designThemeIds.has(p.id)
-  );
+  const themeQuery = cardThemeSearch.trim().toLowerCase();
+  const visibleCardThemes = INFO_CARD_THEME_PRESETS.filter((p) => {
+    const matchesTab =
+      cardThemeTab === 'all'
+        ? true
+        : cardThemeTab === 'theme'
+          ? designThemeIds.has(p.id)
+          : !designThemeIds.has(p.id);
+    if (!matchesTab) return false;
+    if (!themeQuery) return true;
+    return `${p.name} ${p.vibe} ${p.description}`.toLowerCase().includes(themeQuery);
+  });
   return (
     <div className="space-y-4">
-      <h3 className="text-sm font-extrabold text-slate-900">要項カードのデザイン（14種類・透過対応）</h3>
+      <h3 className="text-sm font-extrabold text-slate-900">
+        要項カードのデザイン（{INFO_CARD_THEME_PRESETS.length}種類・透過対応）
+      </h3>
 
       <button
         onClick={onJumpGuildForm}
@@ -1256,7 +1264,7 @@ const InfoCardInspector: React.FC<{
             [
               { id: 'all', label: `すべて(${INFO_CARD_THEME_PRESETS.length})` },
               { id: 'classic', label: '定番・透過(9)' },
-              { id: 'theme', label: 'テーマ別(5)' },
+              { id: 'theme', label: `テーマ別(${DESIGN_THEMES.length})` },
             ] as const
           ).map((t) => (
             <button
@@ -1270,6 +1278,17 @@ const InfoCardInspector: React.FC<{
               {t.label}
             </button>
           ))}
+        </div>
+        <div className="relative">
+          <Search className="pointer-events-none absolute left-2 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-slate-400" />
+          <input
+            type="text"
+            value={cardThemeSearch}
+            onChange={(e) => setCardThemeSearch(e.target.value)}
+            placeholder="デザイン名・雰囲気でさがす"
+            aria-label="要項カードデザインを検索"
+            className="w-full rounded-lg border border-slate-200 bg-slate-50 py-1 pl-7 pr-2 text-[11px] text-slate-800 placeholder:text-slate-400 focus:border-blue-500 focus:bg-white focus:outline-none"
+          />
         </div>
         <div className="max-h-[236px] overflow-y-auto pr-1">
           <div className="grid grid-cols-2 gap-1.5">

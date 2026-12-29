@@ -13,6 +13,7 @@ import {
   Layers,
   Lock,
   Palette,
+  Search,
   Trash2,
   Type,
   Unlock,
@@ -82,6 +83,7 @@ export const LeftToolRail: React.FC<LeftToolRailProps> = ({
   const [badgeFilter, setBadgeFilter] = useState<
     'all' | 'custom' | 'new-year' | 'guild' | 'decor'
   >('all');
+  const [ornamentSearch, setOrnamentSearch] = useState('');
 
   if (!project) return null;
 
@@ -982,45 +984,68 @@ export const LeftToolRail: React.FC<LeftToolRailProps> = ({
             {(badgeFilter === 'all' || badgeFilter === 'decor') && (
               <div className="space-y-3 border-t border-slate-200 pt-3">
                 <div className="space-y-2 rounded-xl border border-indigo-200/80 bg-indigo-50/50 p-2.5">
-                  <p className="text-xs font-extrabold text-indigo-900">
-                    ✨ テーマ装飾パーツ（5種）
-                  </p>
-                  <div className="grid grid-cols-2 gap-1.5">
-                    {DESIGN_THEMES.map((theme) => {
-                      const iconMap: Record<string, string> = {
-                        'satin-bow': '🎀',
-                        'wax-seal': '🕯',
-                        'chrome-star': '✦',
-                        'gothic-rose': '🥀',
-                        'leaf-sprig': '🌿',
-                      };
-                      return (
-                        <button
-                          key={theme.id}
-                          type="button"
-                          onClick={() => {
-                            const size = Math.round(Math.min(project.width, project.height) * 0.2);
-                            addElement(
-                              createThemeOrnament(
-                                theme,
-                                (project.width - size) / 2,
-                                (project.height - size) / 2,
-                                size
-                              )
-                            );
-                          }}
-                          className="flex items-center gap-1.5 rounded-lg border border-indigo-200/70 bg-white px-2 py-2 text-left text-[11px] font-bold text-slate-800 shadow-2xs transition hover:border-indigo-400 hover:bg-indigo-50/40"
-                        >
-                          <span
-                            className="h-2.5 w-2.5 shrink-0 rounded-full border border-slate-300"
-                            style={{ backgroundColor: theme.colors[2] }}
-                          />
-                          <span className="truncate">
-                            {iconMap[theme.ornament] ?? '✨'} {theme.label}
-                          </span>
-                        </button>
-                      );
-                    })}
+                  <div className="flex items-center justify-between gap-1">
+                    <p className="text-xs font-extrabold text-indigo-900">
+                      ✨ テーマ装飾パーツ（{DESIGN_THEMES.length}種）
+                    </p>
+                  </div>
+                  <div className="relative">
+                    <Search className="pointer-events-none absolute left-2 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-slate-400" />
+                    <input
+                      type="text"
+                      value={ornamentSearch}
+                      onChange={(e) => setOrnamentSearch(e.target.value)}
+                      placeholder="装飾名でさがす（例：リボン、桜、星）"
+                      aria-label="テーマ装飾パーツを検索"
+                      className="w-full rounded-lg border border-indigo-200/80 bg-white py-1 pl-7 pr-2 text-[11px] text-slate-800 placeholder:text-slate-400 focus:border-indigo-400 focus:outline-none"
+                    />
+                  </div>
+                  <div className="max-h-[188px] overflow-y-auto pr-1">
+                    <div className="grid grid-cols-2 gap-1.5">
+                      {DESIGN_THEMES.filter((theme) => {
+                        const q = ornamentSearch.trim().toLowerCase();
+                        return !q || theme.label.toLowerCase().includes(q) || theme.id.toLowerCase().includes(q);
+                      }).map((theme) => {
+                        const iconMap: Record<string, string> = {
+                          'satin-bow': '🎀',
+                          'wax-seal': '🕯',
+                          'chrome-star': '✦',
+                          'gothic-rose': '🥀',
+                          'leaf-sprig': '🌿',
+                          'stained-rosette': '⛪',
+                          'sakura-wagashi': '🌸',
+                          'cyber-prism': '🔷',
+                          'arcana-star': '🔮',
+                          'aqua-jelly': '🪼',
+                        };
+                        return (
+                          <button
+                            key={theme.id}
+                            type="button"
+                            onClick={() => {
+                              const size = Math.round(Math.min(project.width, project.height) * 0.2);
+                              addElement(
+                                createThemeOrnament(
+                                  theme,
+                                  (project.width - size) / 2,
+                                  (project.height - size) / 2,
+                                  size
+                                )
+                              );
+                            }}
+                            className="flex items-center gap-1.5 rounded-lg border border-indigo-200/70 bg-white px-2 py-2 text-left text-[11px] font-bold text-slate-800 shadow-2xs transition hover:border-indigo-400 hover:bg-indigo-50/40"
+                          >
+                            <span
+                              className="h-2.5 w-2.5 shrink-0 rounded-full border border-slate-300"
+                              style={{ backgroundColor: theme.colors[2] }}
+                            />
+                            <span className="truncate">
+                              {iconMap[theme.ornament] ?? '✨'} {theme.label}
+                            </span>
+                          </button>
+                        );
+                      })}
+                    </div>
                   </div>
                 </div>
 

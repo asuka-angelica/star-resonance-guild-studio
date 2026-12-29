@@ -7,16 +7,28 @@ import { THEME_FILTERS } from '../src/constants/themeFilters';
 import { FONT_OPTIONS } from '../src/constants/fonts';
 import { DEFAULT_GUILD_INFO, DEFAULT_SS_EVENT_INFO } from '../src/types/editor';
 
-test('世界観テーマ別の15テンプレートに素材や固定の活動条件を含めない', () => {
+test('世界観テーマ別の全55テーマ（165テンプレート）に素材や固定の活動条件を含めない', () => {
   expect(new Set(TEMPLATES.map((t) => t.id)).size).toBe(TEMPLATES.length);
   expect(TEMPLATES.at(-1)?.id).toBe('blank-free');
   expect(new Set(FONT_OPTIONS.map((f) => f.family)).size).toBe(39);
   expect(new Set(PHOTO_FILTER_OPTIONS.map((f) => f.id)).size).toBe(28);
-  expect(new Set(INFO_CARD_THEME_PRESETS.map((p) => p.id)).size).toBe(14);
+  expect(DESIGN_THEMES).toHaveLength(55);
+  expect(new Set(DESIGN_THEMES.map((t) => t.id)).size).toBe(55);
+  expect(new Set(DESIGN_THEMES.map((t) => t.ornament)).size).toBe(55);
+  expect(new Set(INFO_CARD_THEME_PRESETS.map((p) => p.id)).size).toBe(9 + DESIGN_THEMES.length);
   const guild = { ...DEFAULT_GUILD_INFO, guildName: '動作確認', activities: [] };
   const ss = { ...DEFAULT_SS_EVENT_INFO, eventTitle: '夜の撮影会' };
   const collection = TEMPLATES.filter((t) => t.designTheme);
-  expect(collection).toHaveLength(15);
+  expect(collection).toHaveLength(DESIGN_THEMES.length * 3);
+  for (const originalId of [
+    'stained-chapel',
+    'sakura-tea',
+    'cyber-neon-hud',
+    'tarot-arcana',
+    'aquarium-prism',
+  ] as const) {
+    expect(DESIGN_THEMES.some((t) => t.id === originalId)).toBe(true);
+  }
   for (const theme of DESIGN_THEMES) {
     const variants = collection.filter((t) => t.designTheme === theme.id);
     expect(variants.map((t) => t.category)).toEqual(['recruit', 'ss-event', 'free']);
@@ -47,8 +59,14 @@ test('テーマ別だけに絞り込み、自由加工から専用枠とフィ�
   const errors: string[] = [];
   page.on('pageerror', (e) => errors.push(e.message));
   await page.goto(process.env.TEST_TARGET_URL!, { waitUntil: 'domcontentloaded' });
-  await page.getByRole('button', { name: 'テーマ別（5種）' }).click();
-  await expect(page.locator('h3').filter({ hasText: /・(自由加工|SS集会|ギルド募集)$/ })).toHaveCount(15);
+  await page.getByRole('button', { name: `テーマ別（${DESIGN_THEMES.length}種）`, exact: true }).click();
+  await expect(page.locator('h3').filter({ hasText: /・(自由加工|SS集会|ギルド募集)$/ })).toHaveCount(
+    DESIGN_THEMES.length * 3
+  );
+  // 独自追加テーマのピル絞り込みが機能すること
+  await page.getByRole('button', { name: '星詠みタロット', exact: true }).click();
+  await expect(page.locator('h3').filter({ hasText: /・(自由加工|SS集会|ギルド募集)$/ })).toHaveCount(3);
+  await page.getByRole('button', { name: `全${DESIGN_THEMES.length}テーマ (${DESIGN_THEMES.length * 3})`, exact: true }).click();
   await page.getByText('ふわもこシュガー・自由加工', { exact: true }).click();
   const canvas = page.locator('canvas').first();
   await canvas.click();
