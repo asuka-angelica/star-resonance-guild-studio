@@ -150,6 +150,53 @@ function buildDesignTemplates(): TemplateDefinition[] {
           });
           // 旅の記録の自由加工は、2枚目を小さな記念写真として重ねる
           const mainPhoto = elements[0];
+          const coffee = theme.id === 'coffee-break';
+          const press = theme.id === 'guild-press';
+          const mirror = theme.id === 'iris-mirror';
+          const thanks = theme.id === 'thank-you';
+          const flight = theme.id === 'take-flight';
+          if (mainPhoto.type === 'image') {
+            if (coffee) {
+              // 横長のテーブル写真を上下で切らず、手前にカップを添える。
+              const h = Math.min(photoHeight, 658);
+              const y = photoY + (photoHeight - h) / 2;
+              Object.assign(mainPhoto, { y, height: h, label: 'テーブルを囲む二人',
+                borderRadius: 90, borderColor: edge, filterIntensity: 48 });
+              elements.push(createThemeOrnament(theme, 444, y + h - 136, 192));
+            } else if (press) {
+              const lead = free ? 610 : event ? 530 : 342;
+              const inset = photoHeight - lead - 18;
+              Object.assign(mainPhoto, { label: '一面の集合写真', placeholderLabel: '集合写真',
+                height: lead, shadowEnabled: false, borderWidth: 4, filterIntensity: 65 });
+              for (let i = 0; i < 2; i++) {
+                const label = i ? '活動写真２' : '活動写真１';
+                elements.push({
+                  ...mainPhoto, id: uid('img'), x: 54 + i * 496, y: photoY + lead + 18,
+                  width: 476, height: inset, label, placeholderLabel: label, filterIntensity: 25,
+                });
+              }
+              elements.push({ ...createThemeOrnament(theme, 18, photoY - 52, 162), fillColor: '#a02120' });
+            } else if (mirror) {
+              const diameter = free ? 412 : event ? 380 : 330;
+              Object.assign(mainPhoto, { x: 62, width: 714, label: '顔全体', placeholderLabel: '顔全体',
+                borderRadius: 120, borderWidth: 5, filterIntensity: 0 });
+              elements.push({
+                ...mainPhoto, id: uid('img'), label: '瞳のアップ', placeholderLabel: '目元の写真',
+                x: 1020 - diameter, y: photoY + (photoHeight - diameter) / 2,
+                width: diameter, height: diameter, frameStyle: 'circle', cropZoom: 2.5, borderWidth: 9,
+              });
+              elements.push(createThemeOrnament(theme, 860, photoY + (photoHeight + diameter) / 2 - 54, 140));
+            } else if (thanks) {
+              Object.assign(mainPhoto, { x: 82, width: 916, y: photoY + 24, height: photoHeight - 76,
+                label: '仲間と撮った記念写真', rotation: -2, borderRadius: 42, borderWidth: 18,
+                borderColor: edge, filterIntensity: 42 });
+              elements.push({ ...createThemeOrnament(theme, 816, photoY + photoHeight - 196, 214), rotation: 15 });
+            } else if (flight) {
+              Object.assign(mainPhoto, { x: 0, width, height: photoHeight - 22, y: photoY + 11,
+                label: '空中ポーズ', borderWidth: 7, borderColor: edge, filterIntensity: 50 });
+              elements.push(createThemeOrnament(theme, 848, photoY - 2, 192));
+            }
+          }
           if (journal && free && mainPhoto.type === 'image') {
             elements.push({
               ...mainPhoto,
@@ -179,7 +226,7 @@ function buildDesignTemplates(): TemplateDefinition[] {
               fontFamily: theme.font,
               fontWeight: theme.id === 'quest-board' || journal ? 700 : 400,
               rotation: digital || theme.id === 'sugar-dream' ? -2 : 0,
-              align: journal ? 'left' : 'center',
+              align: journal || flight || mirror ? 'left' : press ? 'right' : 'center',
               color: ink,
               textTexture: theme.texture,
               innerStrokeColor: edge,
@@ -209,9 +256,11 @@ function buildDesignTemplates(): TemplateDefinition[] {
               ...preset.patch,
             });
           }
-          const ornamentX = journal ? 36 : 892;
-          elements.push(createThemeOrnament(theme, ornamentX, photoY + photoHeight - 112, 146));
-          if (free) elements.push(createThemeOrnament(theme, 26, 18, 136));
+          if (!coffee && !press && !mirror && !thanks && !flight) {
+            const ornamentX = journal ? 36 : 892;
+            elements.push(createThemeOrnament(theme, ornamentX, photoY + photoHeight - 112, 146));
+            if (free) elements.push(createThemeOrnament(theme, 26, 18, 136));
+          }
           return {
             id: uid('proj'),
             name: free ? preset.name : `${title} ${mode}`,

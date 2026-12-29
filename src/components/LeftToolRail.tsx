@@ -983,7 +983,7 @@ export const LeftToolRail: React.FC<LeftToolRailProps> = ({
               <div className="space-y-3 border-t border-slate-200 pt-3">
                 <div className="space-y-2 rounded-xl border border-indigo-200/80 bg-indigo-50/50 p-2.5">
                   <p className="text-xs font-extrabold text-indigo-900">
-                    ✨ テーマ装飾パーツ（5種）
+                    ✨ テーマ装飾パーツ（{DESIGN_THEMES.length}種）
                   </p>
                   <div className="grid grid-cols-2 gap-1.5">
                     {DESIGN_THEMES.map((theme) => {
@@ -993,6 +993,11 @@ export const LeftToolRail: React.FC<LeftToolRailProps> = ({
                         'chrome-star': '✦',
                         'gothic-rose': '🥀',
                         'leaf-sprig': '🌿',
+                        'latte-cup': '☕',
+                        'extra-edition': '📰',
+                        'gem-mirror': '💎',
+                        'bouquet-wrap': '💐',
+                        'glider-trail': '✈',
                       };
                       return (
                         <button

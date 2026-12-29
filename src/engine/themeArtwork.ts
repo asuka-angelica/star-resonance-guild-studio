@@ -59,7 +59,50 @@ export function drawThemeCard(ctx: Context, el: InfoCardElement) {
   ctx.stroke();
   ctx.clip();
   ctx.beginPath();
-  if (theme === 'sugar-dream') {
+  if (theme === 'coffee-break') {
+    ctx.fillStyle = borderColor;
+    ctx.globalAlpha *= 0.5;
+    for (let x = 24; x < w - 24; x += 16) {
+      ctx.fillRect(x, 0, 8, 15);
+      ctx.fillRect(x, h - 15, 8, 15);
+    }
+    for (const y of [4, h - 12]) ctx.fillRect(24, y, w - 48, 8);
+  } else if (theme === 'guild-press') {
+    ctx.lineWidth = 2;
+    for (const y of [8, 14, h - 8]) {
+      ctx.moveTo(4, y);
+      ctx.lineTo(w - 4, y);
+    }
+  } else if (theme === 'iris-mirror') {
+    ctx.roundRect(10, 10, w - 20, h - 20, 22);
+    for (const y of [10, h - 10]) {
+      ctx.moveTo(w / 2 - 14, y);
+      ctx.lineTo(w / 2, y - 8);
+      ctx.lineTo(w / 2 + 14, y);
+      ctx.lineTo(w / 2, y + 8);
+      ctx.closePath();
+    }
+  } else if (theme === 'thank-you') {
+    ctx.lineWidth = 2;
+    ctx.roundRect(7, 7, w - 14, h - 14, 30);
+    for (const x of [12, w - 12]) {
+      for (const y of [22, h - 22]) {
+        ctx.moveTo(x + 5, y);
+        ctx.arc(x, y, 5, 0, Math.PI * 2);
+      }
+    }
+  } else if (theme === 'take-flight') {
+    ctx.fillStyle = el.accentColor;
+    for (const x of [2, w - 52]) {
+      ctx.beginPath();
+      ctx.moveTo(x, 0);
+      ctx.lineTo(x + 50, 0);
+      ctx.lineTo(x + 25, 15);
+      ctx.closePath();
+      ctx.fill();
+    }
+    ctx.beginPath();
+  } else if (theme === 'sugar-dream') {
     for (let x = 0; x < w; x += 24) {
       ctx.moveTo(x, 0);
       ctx.arc(x + 12, 0, 12, Math.PI, 0, true);
@@ -118,7 +161,63 @@ export function drawThemeOrnament(ctx: Context, el: ShapeElement) {
     path.ellipse(x, y, w, h, angle, 0, Math.PI * 2);
     paint(path);
   };
-  if (el.shapeKind === 'satin-bow') {
+  if (el.shapeKind === 'latte-cup') {
+    oval(50, 81, 45, 8);
+    oval(80, 51, 16, 14);
+    ctx.fillStyle = el.strokeColor;
+    oval(80, 51, 10, 8);
+    ctx.fillStyle = el.fillColor;
+    paint(new Path2D('M10 36 H79 Q76 80 50 80 H39 Q14 80 10 36Z'));
+    oval(44, 36, 34, 9);
+    ctx.fillStyle = el.strokeColor;
+    paint(new Path2D('M44 38 Q24 29 44 34 Q64 29 44 38Z'));
+    ctx.strokeStyle = el.fillColor;
+    for (const x of [30, 44, 58]) {
+      ctx.beginPath();
+      ctx.moveTo(x, 23);
+      ctx.bezierCurveTo(x - 12, 14, x + 10, 13, x, 4);
+      if (el.strokeWidth > 0) ctx.stroke();
+    }
+  } else if (el.shapeKind === 'extra-edition') {
+    ctx.translate(50, 50);
+    ctx.rotate(-0.17);
+    paint(new Path2D('M-47 -23 H47 V23 H-47Z'));
+    ctx.strokeRect(-43, -19, 86, 38);
+    ctx.font = 'bold 30px serif';
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.fillStyle = el.strokeColor;
+    ctx.fillText('号 外', 0, 1, 78);
+  } else if (el.shapeKind === 'gem-mirror') {
+    ctx.translate(50, 50);
+    ctx.rotate(0.34);
+    paint(new Path2D('M-4 6 H4 L7 44 Q0 52 -7 44Z'));
+    oval(0, -14, 30, 34);
+    ctx.fillStyle = el.strokeColor;
+    oval(0, -14, 24, 28);
+    ctx.fillStyle = el.fillColor;
+    paint(new Path2D('M-5 -36 L-1 -20 L13 -16 L-1 -12 L-5 2 L-9 -12 L-22 -16 L-9 -20Z'));
+    oval(12, -30, 3, 3);
+  } else if (el.shapeKind === 'bouquet-wrap') {
+    paint(new Path2D('M8 33 L49 96 L94 28 L48 48Z'));
+    for (const [x, y] of [[24, 34], [50, 21], [76, 32], [50, 46]]) {
+      for (let i = 0; i < 5; i++) {
+        const a = i * Math.PI * 2 / 5;
+        oval(x + Math.cos(a) * 10, y + Math.sin(a) * 10, 8, 8);
+      }
+      oval(x, y, 5, 5);
+    }
+    paint(new Path2D('M50 72 Q7 47 22 79 L50 72 Q96 47 77 80Z'));
+  } else if (el.shapeKind === 'glider-trail') {
+    paint(new Path2D('M14 33 L97 5 L72 75 L51 54 L37 68 L37 44Z'));
+    paint(new Path2D('M37 68 L48 50 L97 5 L37 44Z'));
+    ctx.strokeStyle = el.fillColor;
+    ctx.setLineDash([5, 4]);
+    ctx.beginPath();
+    ctx.moveTo(0, 96);
+    ctx.bezierCurveTo(48, 96, 5, 80, 33, 70);
+    if (el.strokeWidth > 0) ctx.stroke();
+  } else if (el.shapeKind === 'satin-bow') {
     paint(new Path2D('M50 40 L76 90 L61 84 L55 96 L50 56 L39 96 L34 84 L18 90 Z'));
     paint(new Path2D('M50 40 Q-5 -15 6 51 Q9 77 50 45 Q96 78 95 48 Q103 -14 50 40Z'));
     oval(50, 42, 12, 14);
