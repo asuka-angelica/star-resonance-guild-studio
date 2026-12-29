@@ -59,7 +59,33 @@ export function drawThemeCard(ctx: Context, el: InfoCardElement) {
   ctx.stroke();
   ctx.clip();
   ctx.beginPath();
-  if (theme === 'sugar-dream') {
+  if (theme === 'mood-dial') {
+    for (const y of [12, h - 12]) {
+      for (let x = 48; x < w - 40; x += 28) {
+        ctx.moveTo(x + 4, y);
+        ctx.arc(x, y, 4, 0, Math.PI * 2);
+      }
+    }
+  } else if (theme === 'tailor-turn') {
+    ctx.setLineDash([12, 6]);
+    ctx.rect(10, 10, w - 20, h - 20);
+  } else if (theme === 'cloud-scroll') {
+    for (const y of [8, 15, h - 15, h - 8]) {
+      ctx.moveTo(0, y);
+      ctx.lineTo(w, y);
+    }
+  } else if (theme === 'duel-signal') {
+    for (const y of [0, h - 14]) {
+      for (let x = 0; x < w; x += 32) {
+        ctx.moveTo(x, y + 14);
+        ctx.lineTo(x + 16, y);
+      }
+    }
+  } else if (theme === 'meeting-beacon') {
+    ctx.setLineDash([2, 10]);
+    ctx.lineCap = 'round';
+    ctx.roundRect(11, 11, w - 22, h - 22, 16);
+  } else if (theme === 'sugar-dream') {
     for (let x = 0; x < w; x += 24) {
       ctx.moveTo(x, 0);
       ctx.arc(x + 12, 0, 12, Math.PI, 0, true);
@@ -118,7 +144,30 @@ export function drawThemeOrnament(ctx: Context, el: ShapeElement) {
     path.ellipse(x, y, w, h, angle, 0, Math.PI * 2);
     paint(path);
   };
-  if (el.shapeKind === 'satin-bow') {
+  if (el.shapeKind === 'smile-dial') {
+    oval(50, 50, 46, 46);
+    ctx.fillStyle = el.strokeColor;
+    oval(32, 40, 4, 8);
+    paint(new Path2D('M56 42 Q67 22 80 41 Q67 35 56 42 M24 59 Q50 81 76 59 Q52 96 24 59'));
+  } else if (el.shapeKind === 'tailor-hanger') {
+    paint(new Path2D('M38 21 C38 -2 74 3 60 24 L53 31 V38 L95 60 V66 H5 V60 L47 38 V28 C70 10 42 7 44 21 Z M21 59 H79 L50 44 Z'));
+    paint(new Path2D('M8 72 Q36 91 74 76 L68 69 L95 74 L79 95 L78 84 Q28 99 8 72'));
+  } else if (el.shapeKind === 'gold-cloud') {
+    for (const [x, y, width] of [[25, 24, 72], [4, 44, 90], [0, 64, 63]]) {
+      const band = new Path2D();
+      band.roundRect(x, y, width, 12, 6);
+      paint(band);
+    }
+    paint(new Path2D('M43 25 L55 25 L40 55 H28 Z M60 45 H73 L58 75 H45 Z'));
+  } else if (el.shapeKind === 'duel-bolt') {
+    paint(new Path2D('M0 38 H100 L79 62 H0 L19 50 Z'));
+    paint(new Path2D('M54 2 H84 L55 38 H78 L15 98 L39 56 H20 Z'));
+  } else if (el.shapeKind === 'spot-pin') {
+    oval(50, 89, 30, 6);
+    paint(new Path2D('M50 88 C37 71 16 51 16 35 A34 34 0 1 1 84 35 C84 51 63 72 50 88Z'));
+    ctx.fillStyle = el.strokeColor;
+    oval(50, 35, 13, 13);
+  } else if (el.shapeKind === 'satin-bow') {
     paint(new Path2D('M50 40 L76 90 L61 84 L55 96 L50 56 L39 96 L34 84 L18 90 Z'));
     paint(new Path2D('M50 40 Q-5 -15 6 51 Q9 77 50 45 Q96 78 95 48 Q103 -14 50 40Z'));
     oval(50, 42, 12, 14);

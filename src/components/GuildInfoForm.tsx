@@ -163,18 +163,18 @@ export const GuildInfoForm: React.FC = () => {
         </button>
       </div>
 
-      {/* ワンクリック カードデザイン切替（14種類・分類＋スクロール枠でコンパクト表示） */}
+      {/* ワンクリック カードデザイン切替（分類＋スクロール枠でコンパクト表示） */}
       <div className="space-y-2 rounded-xl border border-slate-200 bg-slate-50/80 p-2.5">
         <div className="flex items-center gap-1.5 text-xs font-extrabold text-slate-800">
           <Palette className="h-3.5 w-3.5 text-blue-600" />
-          <span>要項カードのデザイン（14種類・透過対応）</span>
+          <span>要項カードのデザイン（{INFO_CARD_THEME_PRESETS.length}種類・透過対応）</span>
         </div>
         <div className="grid grid-cols-3 gap-1 rounded-lg bg-slate-200/70 p-0.5 text-[10px] font-bold">
           {(
             [
               { id: 'all', label: `すべて(${INFO_CARD_THEME_PRESETS.length})` },
               { id: 'classic', label: '定番・透過(9)' },
-              { id: 'theme', label: 'テーマ別(5)' },
+              { id: 'theme', label: `テーマ別(${DESIGN_THEMES.length})` },
             ] as const
           ).map((t) => (
             <button

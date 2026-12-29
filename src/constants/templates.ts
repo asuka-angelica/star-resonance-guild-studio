@@ -148,8 +148,61 @@ function buildDesignTemplates(): TemplateDefinition[] {
             photoFilter: theme.filters[index],
             filterIntensity: 75,
           });
-          // 旅の記録の自由加工は、2枚目を小さな記念写真として重ねる
           const mainPhoto = elements[0];
+          const mood = theme.id === 'mood-dial';
+          const tailor = theme.id === 'tailor-turn';
+          const scroll = theme.id === 'cloud-scroll';
+          const duel = theme.id === 'duel-signal';
+          const beacon = theme.id === 'meeting-beacon';
+          if (mainPhoto.type === 'image') {
+            const mid = photoY + photoHeight / 2;
+            if (mood) {
+              const h = photoHeight / 2 - 9;
+              const w = Math.min(477, h * 1.55);
+              Object.assign(mainPhoto, { x: 531 - w, width: w, height: h, label: '喜', placeholderLabel: '喜',
+                borderRadius: 68, borderWidth: 6, borderColor: edge, filterIntensity: 38 });
+              ['怒', '哀', '楽'].forEach((label, i) => {
+                elements.push({
+                  ...mainPhoto, id: uid('img'), label, placeholderLabel: label,
+                  x: i === 1 ? 531 - w : 549, y: i === 0 ? photoY : mid + 9,
+                });
+              });
+              elements.push({ ...createThemeOrnament(theme, 480, mid - 60, 120), rotation: -12 });
+            } else if (tailor) {
+              Object.assign(mainPhoto, { x: 90, width: 466, label: '正面の全身', placeholderLabel: '正面',
+                borderRadius: 6, borderWidth: 12, borderColor: edge, filterIntensity: 12 });
+              elements.push({
+                ...mainPhoto, id: uid('img'), label: '後ろ姿', placeholderLabel: '後ろ姿',
+                x: 588, width: 402, y: photoY + 40, height: photoHeight - 40,
+              });
+              elements.push(createThemeOrnament(theme, 498, photoY - 22, 148));
+            } else if (scroll) {
+              const h = Math.min(photoHeight - 20, 576);
+              Object.assign(mainPhoto, { x: 28, width: 1024, y: mid - h / 2, height: h,
+                label: '横一列の集合写真', borderWidth: 4, shadowEnabled: false, filterIntensity: 46 });
+              elements.push(createThemeOrnament(theme, 0, mid - h / 2 - 76, 202));
+              elements.push(createThemeOrnament(theme, 848, mid + h / 2 - 136, 232));
+            } else if (duel) {
+              Object.assign(mainPhoto, { x: 40, width: 484, height: photoHeight - 44,
+                label: '左の挑戦者', placeholderLabel: '左の挑戦者', borderColor: '#ff5865',
+                borderRadius: 0, shadowEnabled: false, filterIntensity: 50 });
+              elements.push({
+                ...mainPhoto, id: uid('img'), label: '右の挑戦者', placeholderLabel: '右の挑戦者',
+                x: 556, y: photoY + 44, borderColor: '#48caff',
+              });
+              elements.push(createThemeOrnament(theme, 431, mid - 109, 218));
+            } else if (beacon) {
+              const d = Math.min(394, Math.round(photoHeight * 0.57));
+              Object.assign(mainPhoto, { label: '集合場所の全景', placeholderLabel: '集合場所の全景',
+                width: 880, height: photoHeight - 54, borderRadius: 56, borderColor: edge, filterIntensity: 24 });
+              elements.push({
+                ...mainPhoto, id: uid('img'), label: '目印の写真', placeholderLabel: '目印',
+                x: 1040 - d, y: photoY + photoHeight - d, width: d, height: d, frameStyle: 'circle',
+              });
+              elements.push({ ...createThemeOrnament(theme, 976 - d, photoY + photoHeight - 144, 144), fillColor: '#db4629' });
+            }
+          }
+          // 旅の記録の自由加工は、2枚目を小さな記念写真として重ねる
           if (journal && free && mainPhoto.type === 'image') {
             elements.push({
               ...mainPhoto,
@@ -179,7 +232,7 @@ function buildDesignTemplates(): TemplateDefinition[] {
               fontFamily: theme.font,
               fontWeight: theme.id === 'quest-board' || journal ? 700 : 400,
               rotation: digital || theme.id === 'sugar-dream' ? -2 : 0,
-              align: journal ? 'left' : 'center',
+              align: journal || beacon ? 'left' : 'center',
               color: ink,
               textTexture: theme.texture,
               innerStrokeColor: edge,
@@ -209,9 +262,11 @@ function buildDesignTemplates(): TemplateDefinition[] {
               ...preset.patch,
             });
           }
-          const ornamentX = journal ? 36 : 892;
-          elements.push(createThemeOrnament(theme, ornamentX, photoY + photoHeight - 112, 146));
-          if (free) elements.push(createThemeOrnament(theme, 26, 18, 136));
+          if (!mood && !tailor && !scroll && !duel && !beacon) {
+            const ornamentX = journal ? 36 : 892;
+            elements.push(createThemeOrnament(theme, ornamentX, photoY + photoHeight - 112, 146));
+            if (free) elements.push(createThemeOrnament(theme, 26, 18, 136));
+          }
           return {
             id: uid('proj'),
             name: free ? preset.name : `${title} ${mode}`,
