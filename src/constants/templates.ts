@@ -150,6 +150,73 @@ function buildDesignTemplates(): TemplateDefinition[] {
           });
           // 旅の記録の自由加工は、2枚目を小さな記念写真として重ねる
           const mainPhoto = elements[0];
+          const festival = theme.id === 'festival-sky';
+          const quilt = theme.id === 'quilt-square';
+          const chess = theme.id === 'chess-duet';
+          const room = theme.id === 'open-house';
+          const paw = theme.id === 'paw-parade';
+          if (mainPhoto.type === 'image') {
+            if (festival) {
+              const skyHeight = free ? 238 : event ? 148 : 70;
+              Object.assign(mainPhoto, {
+                label: '夜の集合写真', x: 0, width, y: photoY + skyHeight,
+                height: photoHeight - skyHeight, borderWidth: 0, borderRadius: 0, filterIntensity: 38,
+              });
+              for (const [x, offset, size, fillColor] of [
+                [32, 0, 188, '#ffafbb'], [208, 42, 96, '#83e6fc'], [862, 0, 168, ink],
+              ] as const) {
+                elements.push({ ...createThemeOrnament(theme, x, photoY + offset, size), fillColor });
+              }
+            } else if (quilt) {
+              const cell = (photoHeight - 24) / 2;
+              Object.assign(mainPhoto, {
+                label: '仲間１', placeholderLabel: '１人目', width: 474, height: cell,
+                borderWidth: 9, borderColor: edge, borderRadius: 45, filterIntensity: 35,
+              });
+              for (let i = 1; i < 4; i++) {
+                elements.push({
+                  ...mainPhoto, id: uid('img'), label: '仲間' + (i + 1), placeholderLabel: (i + 1) + '人目',
+                  x: i % 2 ? 552 : 54, y: photoY + (i > 1 ? cell + 24 : 0),
+                });
+              }
+              elements.push(createThemeOrnament(theme, 495, photoY + photoHeight / 2 - 45, 90));
+            } else if (chess) {
+              Object.assign(mainPhoto, {
+                label: '白のコーデ', placeholderLabel: '白のコーデ', width: 470,
+                borderWidth: 14, borderColor: '#ffffff', filterIntensity: 18, rotation: -2,
+              });
+              elements.push({
+                ...mainPhoto, id: uid('img'), x: 556, rotation: 2,
+                label: '黒のコーデ', placeholderLabel: '黒のコーデ', borderColor: ink,
+              });
+              elements.push(createThemeOrnament(theme, 465, photoY + photoHeight - 154, 150));
+            } else if (room) {
+              Object.assign(mainPhoto, {
+                label: '部屋の全景', placeholderLabel: '部屋の全景', width: 652,
+                borderWidth: 4, shadowEnabled: false, filterIntensity: 24,
+              });
+              const cell = (photoHeight - 20) / 2;
+              for (let i = 0; i < 2; i++) {
+                const label = i ? 'お気に入りの家具' : 'こだわりの一角';
+                elements.push({
+                  ...mainPhoto, id: uid('img'), label, placeholderLabel: label,
+                  x: 726, y: photoY + i * (cell + 20), width: 300, height: cell,
+                });
+              }
+              elements.push(createThemeOrnament(theme, 656, photoY + photoHeight - 118, 120));
+            } else if (paw) {
+              const diameter = photoHeight;
+              Object.assign(mainPhoto, {
+                label: '耳まで入る顔写真', placeholderLabel: '耳まで入る顔写真',
+                x: (width - diameter) / 2, width: diameter, borderWidth: 14, borderColor: edge, filterIntensity: 46,
+              });
+              for (const side of [-1, 1]) {
+                const x = side === 1 ? 862 : 72;
+                elements.push({ ...createThemeOrnament(theme, x, photoY + 32, 146), rotation: side * 25 });
+                elements.push({ ...createThemeOrnament(theme, x + 44, photoY + photoHeight - 118, 90), rotation: side * 35 });
+              }
+            }
+          }
           if (journal && free && mainPhoto.type === 'image') {
             elements.push({
               ...mainPhoto,
@@ -179,7 +246,7 @@ function buildDesignTemplates(): TemplateDefinition[] {
               fontFamily: theme.font,
               fontWeight: theme.id === 'quest-board' || journal ? 700 : 400,
               rotation: digital || theme.id === 'sugar-dream' ? -2 : 0,
-              align: journal ? 'left' : 'center',
+              align: journal || room ? 'left' : 'center',
               color: ink,
               textTexture: theme.texture,
               innerStrokeColor: edge,
@@ -209,9 +276,11 @@ function buildDesignTemplates(): TemplateDefinition[] {
               ...preset.patch,
             });
           }
-          const ornamentX = journal ? 36 : 892;
-          elements.push(createThemeOrnament(theme, ornamentX, photoY + photoHeight - 112, 146));
-          if (free) elements.push(createThemeOrnament(theme, 26, 18, 136));
+          if (!festival && !quilt && !chess && !room && !paw) {
+            const ornamentX = journal ? 36 : 892;
+            elements.push(createThemeOrnament(theme, ornamentX, photoY + photoHeight - 112, 146));
+            if (free) elements.push(createThemeOrnament(theme, 26, 18, 136));
+          }
           return {
             id: uid('proj'),
             name: free ? preset.name : `${title} ${mode}`,

@@ -59,7 +59,34 @@ export function drawThemeCard(ctx: Context, el: InfoCardElement) {
   ctx.stroke();
   ctx.clip();
   ctx.beginPath();
-  if (theme === 'sugar-dream') {
+  if (theme === 'festival-sky') {
+    for (let x = 12; x < w; x += 24) {
+      ctx.moveTo(x - 8, h - 4);
+      ctx.quadraticCurveTo(x, h - 18, x + 8, h - 4);
+    }
+  } else if (theme === 'quilt-square') {
+    ctx.setLineDash([6, 6]);
+    ctx.roundRect(9, 9, w - 18, h - 18, 22);
+  } else if (theme === 'chess-duet') {
+    ctx.fillStyle = el.textColor;
+    for (let x = 0; x < w; x += 20) {
+      ctx.fillRect(x, 0, 10, 10);
+      ctx.fillRect(x + 10, h - 10, 10, 10);
+    }
+  } else if (theme === 'open-house') {
+    ctx.rect(7, 7, w - 14, h - 14);
+    for (let x = 22; x < w - 20; x += 20) {
+      ctx.moveTo(x, h - 7);
+      ctx.lineTo(x, h - (x % 100 === 22 ? 17 : 12));
+    }
+  } else if (theme === 'paw-parade') {
+    for (const y of [9, h - 9]) {
+      for (let x = 52; x < w - 32; x += 32) {
+        ctx.moveTo(x + 4, y);
+        ctx.arc(x, y, 4, 0, Math.PI * 2);
+      }
+    }
+  } else if (theme === 'sugar-dream') {
     for (let x = 0; x < w; x += 24) {
       ctx.moveTo(x, 0);
       ctx.arc(x + 12, 0, 12, Math.PI, 0, true);
@@ -118,7 +145,40 @@ export function drawThemeOrnament(ctx: Context, el: ShapeElement) {
     path.ellipse(x, y, w, h, angle, 0, Math.PI * 2);
     paint(path);
   };
-  if (el.shapeKind === 'satin-bow') {
+  if (el.shapeKind === 'festival-burst') {
+    ctx.translate(50, 50);
+    ctx.strokeStyle = el.fillColor;
+    for (let i = 0; i < 24; i++) {
+      const radius = i % 2 ? 37 : 46;
+      oval(0, -radius, 1.2, 2);
+      paint(new Path2D('M0 -12 Q-2 -22 0 -31'));
+      if (i % 3 === 0) oval(0, -7, 1, 1);
+      ctx.rotate(Math.PI / 12);
+    }
+  } else if (el.shapeKind === 'sewn-button') {
+    oval(50, 50, 46, 46);
+    oval(50, 50, 36, 36);
+    ctx.fillStyle = el.strokeColor;
+    for (const x of [39, 61]) for (const y of [39, 61]) oval(x, y, 5, 5);
+    paint(new Path2D('M37 39 L40 37 L63 61 L60 63Z M37 61 L40 63 L63 39 L60 37Z'));
+  } else if (el.shapeKind === 'crown-piece') {
+    paint(new Path2D('M47 4 H53 V12 H62 V18 H53 V27 H47 V18 H38 V12 H47Z'));
+    paint(new Path2D('M35 51 Q5 14 50 28 Q95 14 65 51 L60 58 Q60 76 78 84 V94 H22 V84 Q40 76 40 58Z'));
+    paint(new Path2D('M34 51 H66 V58 H34Z M23 84 H77'));
+  } else if (el.shapeKind === 'room-chair') {
+    paint(new Path2D('M23 66 L19 94 H26 L33 66Z M68 66 L74 94 H81 L78 66Z'));
+    paint(new Path2D('M18 56 L14 25 Q14 9 32 9 H68 Q86 9 86 25 L82 56Z'));
+    paint(new Path2D('M10 50 Q16 39 25 52 H75 Q84 39 90 50 L86 76 H14Z'));
+    ctx.fillStyle = el.strokeColor;
+    paint(new Path2D('M27 55 H73 V67 H27Z'));
+    for (const x of [35, 65]) oval(x, 30, 2, 2);
+  } else if (el.shapeKind === 'kitten-paw') {
+    paint(new Path2D('M18 75 C18 60 39 41 50 41 C61 41 82 60 82 75 C82 98 62 84 50 84 C38 84 18 98 18 75Z'));
+    oval(14, 42, 10, 14, -0.45);
+    oval(36, 22, 11, 15, -0.12);
+    oval(64, 22, 11, 15, 0.12);
+    oval(86, 42, 10, 14, 0.45);
+  } else if (el.shapeKind === 'satin-bow') {
     paint(new Path2D('M50 40 L76 90 L61 84 L55 96 L50 56 L39 96 L34 84 L18 90 Z'));
     paint(new Path2D('M50 40 Q-5 -15 6 51 Q9 77 50 45 Q96 78 95 48 Q103 -14 50 40Z'));
     oval(50, 42, 12, 14);

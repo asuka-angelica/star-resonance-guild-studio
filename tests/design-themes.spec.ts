@@ -7,16 +7,16 @@ import { THEME_FILTERS } from '../src/constants/themeFilters';
 import { FONT_OPTIONS } from '../src/constants/fonts';
 import { DEFAULT_GUILD_INFO, DEFAULT_SS_EVENT_INFO } from '../src/types/editor';
 
-test('世界観テーマ別の15テンプレートに素材や固定の活動条件を含めない', () => {
+test('世界観テーマ別の30テンプレートに素材や固定の活動条件を含めない', () => {
   expect(new Set(TEMPLATES.map((t) => t.id)).size).toBe(TEMPLATES.length);
   expect(TEMPLATES.at(-1)?.id).toBe('blank-free');
   expect(new Set(FONT_OPTIONS.map((f) => f.family)).size).toBe(39);
   expect(new Set(PHOTO_FILTER_OPTIONS.map((f) => f.id)).size).toBe(28);
-  expect(new Set(INFO_CARD_THEME_PRESETS.map((p) => p.id)).size).toBe(14);
+  expect(new Set(INFO_CARD_THEME_PRESETS.map((p) => p.id)).size).toBe(19);
   const guild = { ...DEFAULT_GUILD_INFO, guildName: '動作確認', activities: [] };
   const ss = { ...DEFAULT_SS_EVENT_INFO, eventTitle: '夜の撮影会' };
   const collection = TEMPLATES.filter((t) => t.designTheme);
-  expect(collection).toHaveLength(15);
+  expect(collection).toHaveLength(30);
   for (const theme of DESIGN_THEMES) {
     const variants = collection.filter((t) => t.designTheme === theme.id);
     expect(variants.map((t) => t.category)).toEqual(['recruit', 'ss-event', 'free']);
@@ -47,8 +47,8 @@ test('テーマ別だけに絞り込み、自由加工から専用枠とフィ�
   const errors: string[] = [];
   page.on('pageerror', (e) => errors.push(e.message));
   await page.goto(process.env.TEST_TARGET_URL!, { waitUntil: 'domcontentloaded' });
-  await page.getByRole('button', { name: 'テーマ別（5種）' }).click();
-  await expect(page.locator('h3').filter({ hasText: /・(自由加工|SS集会|ギルド募集)$/ })).toHaveCount(15);
+  await page.getByRole('button', { name: 'テーマ別（10種）' }).click();
+  await expect(page.locator('h3').filter({ hasText: /・(自由加工|SS集会|ギルド募集)$/ })).toHaveCount(30);
   await page.getByText('ふわもこシュガー・自由加工', { exact: true }).click();
   const canvas = page.locator('canvas').first();
   await canvas.click();
@@ -59,4 +59,32 @@ test('テーマ別だけに絞り込み、自由加工から専用枠とフィ�
   await page.getByRole('button', { name: '深紅の夜', exact: true }).click();
   await expect(page.getByText('フィルターの効き具合')).toBeVisible();
   expect(errors).toEqual([]);
+});
+
+test('スマホで刺繍枠の３用途を絞り込み、募集を開ける', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto(process.env.TEST_TARGET_URL!, { waitUntil: 'domcontentloaded' });
+  await page.getByRole('button', { name: 'テーマ別（10種）' }).click();
+  await page.getByRole('button', { name: 'みんなの刺繍枠', exact: true }).click();
+  await expect(page.locator('h3').filter({ hasText: /^みんなの刺繍枠・/ })).toHaveCount(3);
+  await expect(page.getByText('白と黒の一手・自由加工', { exact: true })).toHaveCount(0);
+  await page.getByRole('heading', { name: 'みんなの刺繍枠・ギルド募集' }).click();
+  await expect(page.locator('canvas').first()).toHaveAttribute('width', '1080');
+  await expect(page.locator('canvas').first()).toHaveAttribute('height', '1350');
+});
+
+test('５テーマの用途別に写真枚数と編集可能な枠、保存形式を確認する', () => {
+  const counts = new Map([
+    ['festival-sky', 1], ['quilt-square', 4], ['chess-duet', 2], ['open-house', 3], ['paw-parade', 1],
+  ]);
+  const layouts = TEMPLATES.filter((t) => t.designTheme && counts.has(t.designTheme));
+  expect(layouts).toHaveLength(15);
+  for (const layout of layouts) {
+    const project = layout.buildProject();
+    const photos = project.elements.filter((item) => item.type === 'image');
+    expect(photos).toHaveLength(counts.get(layout.designTheme!)!);
+    expect(new Set(project.elements.map((item) => item.id)).size).toBe(project.elements.length);
+    expect(photos.every((p) => !p.locked && !p.assetId)).toBe(true);
+    expect(JSON.parse(JSON.stringify(project))).toEqual(project);
+  }
 });
