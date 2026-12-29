@@ -3,6 +3,7 @@ import { INFO_CARD_THEME_PRESETS } from './infoCardThemes';
 import { photoStories } from './photoStories';
 import { portraitTemplates } from './portraitTemplates';
 import { occasionTemplates } from './occasionTemplates';
+import { fashionCovers } from './fashionCovers';
 import { communityTemplates } from './communityTemplates';
 import {
   ASPECT_CONFIG,
@@ -3545,6 +3546,7 @@ export const TEMPLATES: TemplateDefinition[] = [
     ...portraitTemplates(createBaseText),
     ...occasionTemplates(createBaseText),
     ...communityTemplates(createBaseText),
+    ...fashionCovers(createBaseText),
   ].map((t) => ({ ...t, collectionGroup: 'scene' as const })),
   {
     id: 'blank-free',
