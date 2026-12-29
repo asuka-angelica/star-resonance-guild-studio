@@ -118,24 +118,29 @@ function buildDesignTemplates(): TemplateDefinition[] {
           const elements: CanvasElement[] = [];
           const journal = theme.id === 'botanical-journey';
           const digital = theme.id === 'digital-pop';
-          const photoHeight = free ? 950 : event ? 816 : 528;
-          const photoY = free ? 65 : event ? 215 : 164;
+          const cinema = theme.id === 'retro-cinema';
+          const peak = theme.id === 'summit-pass';
+          const moon = theme.id === 'lunar-orbit';
+          const crane = theme.id === 'folded-crane';
+          const inset = peak ? 0 : moon ? 86 : crane ? 72 : 54;
+          const photoHeight = free ? (cinema ? 660 : moon ? 1000 : peak ? 830 : 950) : event ? 816 : 528;
+          const photoY = free ? (height - photoHeight) / 2 : event ? 215 : 164;
           elements.push({
             id: uid('img'),
             type: 'image',
             label: 'メインスクショ',
             assetId: '',
             placeholderLabel: 'スクショを追加',
-            x: 54,
+            x: inset,
             y: photoY,
-            width: width - 108,
+            width: width - inset * 2,
             height: photoHeight,
             rotation: journal ? -1.5 : digital ? -2 : 0,
             opacity: 1,
             visible: true,
             locked: false,
             frameStyle: theme.id === 'sugar-dream' && !free ? 'rounded' : theme.frame,
-            borderRadius: theme.id === 'sugar-dream' ? 100 : 24,
+            borderRadius: theme.id === 'sugar-dream' || theme.id === 'pearl-tide' ? 100 : 24,
             borderColor: digital ? edge : ink,
             borderWidth: 8,
             shadowEnabled: true,
@@ -179,7 +184,7 @@ function buildDesignTemplates(): TemplateDefinition[] {
               fontFamily: theme.font,
               fontWeight: theme.id === 'quest-board' || journal ? 700 : 400,
               rotation: digital || theme.id === 'sugar-dream' ? -2 : 0,
-              align: journal ? 'left' : 'center',
+              align: journal || peak ? 'left' : crane ? 'right' : 'center',
               color: ink,
               textTexture: theme.texture,
               innerStrokeColor: edge,
@@ -209,9 +214,12 @@ function buildDesignTemplates(): TemplateDefinition[] {
               ...preset.patch,
             });
           }
-          const ornamentX = journal ? 36 : 892;
+          const ornamentX = journal || crane ? 36 : moon ? 850 : 892;
           elements.push(createThemeOrnament(theme, ornamentX, photoY + photoHeight - 112, 146));
-          if (free) elements.push(createThemeOrnament(theme, 26, 18, 136));
+          if (free && !moon) {
+            elements.push(createThemeOrnament(theme, crane ? 896 : 26, cinema ? 64 : 18, 136));
+          }
+          if (moon) elements.push(createThemeOrnament(theme, 34, photoY + 12, 118));
           return {
             id: uid('proj'),
             name: free ? preset.name : `${title} ${mode}`,
