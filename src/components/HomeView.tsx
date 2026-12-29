@@ -26,6 +26,7 @@ import {
   Project,
   ProjectSummary,
 } from '../types/editor';
+import { RetouchView } from './RetouchView';
 import { TEMPLATES, TemplateDefinition } from '../constants/templates';
 import { DESIGN_THEMES } from '../constants/designThemes';
 import { INFO_CARD_THEME_PRESETS } from '../constants/infoCardThemes';
@@ -66,6 +67,7 @@ export const HomeView: React.FC<HomeViewProps> = ({ onOpenProject }) => {
   const [templateThumbs, setTemplateThumbs] =
     useState<Record<string, string>>(cachedTemplateThumbs);
   const fileInputRef = useRef<HTMLInputElement>(null);
+  const [retouchFile, setRetouchFile] = useState<File>();
   const originalSsInputRef = useRef<HTMLInputElement>(null);
 
   // テンプレートの実物Canvas縮小プレビューを保存済み作品読み込み完了後に段階生成＆キャッシュ
@@ -153,9 +155,12 @@ export const HomeView: React.FC<HomeViewProps> = ({ onOpenProject }) => {
   const handleStartFromOriginalSs = async (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
     e.target.value = '';
-    if (!file) return;
+    if (file) await openOriginal(file);
+  };
+
+  const openOriginal = async (file: File, maxDimension = 2560) => {
     try {
-      const meta = await readUploadedImageWithMeta(file, 2560);
+      const meta = await readUploadedImageWithMeta(file, maxDimension);
       const assetId = `asset_${Math.random().toString(36).slice(2, 10)}`;
       await saveAssetToDb(assetId, meta.dataUrl);
       const now = Date.now();
@@ -217,6 +222,7 @@ export const HomeView: React.FC<HomeViewProps> = ({ onOpenProject }) => {
       await saveProjectToDb(project);
       onOpenProject(project, { [assetId]: meta.dataUrl });
     } catch (err) {
+      if (retouchFile) throw err;
       showToast(err instanceof Error ? err.message : '画像の読み込みに失敗しました');
     }
   };
@@ -412,6 +418,11 @@ export const HomeView: React.FC<HomeViewProps> = ({ onOpenProject }) => {
     return `${d.getFullYear()}/${pad(d.getMonth() + 1)}/${pad(d.getDate())} ${pad(d.getHours())}:${pad(d.getMinutes())}`;
   };
 
+  if (retouchFile) {
+    return <RetouchView file={retouchFile} onExit={() => setRetouchFile(undefined)}
+      onEdit={(file) => openOriginal(file, Infinity)} />;
+  }
+
   return (
     <div
       onDragOver={(e) => {
@@ -574,6 +585,18 @@ export const HomeView: React.FC<HomeViewProps> = ({ onOpenProject }) => {
                 白紙ではじめる →
               </span>
             </button>
+          </div>
+
+          <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl bg-slate-900 px-4 py-3 text-white">
+            <div>
+              <h2 className="text-sm font-extrabold">SSレタッチ</h2>
+              <p className="mt-1 text-xs text-slate-300">瞳の光・背景ぼかし・部分補正などを１枚のSSに。原寸PNGで保存できます。</p>
+            </div>
+            <label className="inline-flex min-h-11 cursor-pointer items-center gap-2 rounded-lg bg-blue-600 px-4 text-sm font-bold hover:bg-blue-700 focus-within:ring-2">
+              <Sparkles className="h-4 w-4" />SSをレタッチ
+              <input className="sr-only" aria-label="レタッチするSSを選択" type="file" accept="image/png,image/jpeg,image/webp"
+                onChange={(e) => { setRetouchFile(e.target.files?.[0]); e.target.value = ''; }} />
+            </label>
           </div>
 
           {/* 元の画像（SS）サイズからそのまま始める */}
