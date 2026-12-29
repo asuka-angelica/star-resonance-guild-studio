@@ -118,6 +118,11 @@ function buildDesignTemplates(): TemplateDefinition[] {
           const elements: CanvasElement[] = [];
           const journal = theme.id === 'botanical-journey';
           const digital = theme.id === 'digital-pop';
+          const letter = theme.id === 'air-letter';
+          const victory = theme.id === 'victory-lap';
+          const pair = theme.id === 'twin-keys';
+          const gallery = theme.id === 'quiet-gallery';
+          const stage = theme.id === 'sound-stage';
           const photoHeight = free ? 950 : event ? 816 : 528;
           const photoY = free ? 65 : event ? 215 : 164;
           elements.push({
@@ -150,6 +155,43 @@ function buildDesignTemplates(): TemplateDefinition[] {
           });
           // 旅の記録の自由加工は、2枚目を小さな記念写真として重ねる
           const mainPhoto = elements[0];
+          if (mainPhoto.type === 'image') {
+            if (letter) {
+              Object.assign(mainPhoto, {
+                x: 85, width: 910, y: photoY + 26, height: free ? 820 : photoHeight - 50,
+                rotation: -2, borderColor: '#fffef4', borderWidth: 14,
+              });
+            } else if (victory) {
+              Object.assign(mainPhoto, { x: 0, width, height: free ? 720 : photoHeight });
+              if (free) elements.push({
+                ...mainPhoto, id: uid('img'), x: 68, y: 708, width: 470, height: 302,
+                rotation: -4, label: '勝利の表情', placeholderLabel: '表情のアップ', frameStyle: 'rounded',
+              });
+            } else if (pair) {
+              Object.assign(mainPhoto, { width: 473, borderRadius: 112, borderWidth: 4,
+                label: '左のコーデ', placeholderLabel: '１人目の写真' });
+              elements.push({
+                ...mainPhoto, id: uid('img'), x: 553, label: '右のコーデ', placeholderLabel: '２人目の写真',
+              });
+            } else if (gallery) {
+              Object.assign(mainPhoto, {
+                x: 116, width: 848, y: photoY + 32, height: photoHeight - 64,
+                borderWidth: 0, shadowEnabled: false, filterIntensity: 25,
+              });
+            } else if (stage) {
+              const gap = 16;
+              const strip = Math.round(photoHeight * 0.26);
+              Object.assign(mainPhoto, { height: photoHeight - strip - gap, borderWidth: 3, borderRadius: 6 });
+              for (let i = 0; i < 2; i++) {
+                const label = i === 0 ? 'ポーズ１' : 'ポーズ２';
+                elements.push({
+                  ...mainPhoto, id: uid('img'), label, placeholderLabel: label,
+                  x: 54 + i * 494, y: photoY + photoHeight - strip, width: 478, height: strip,
+                  filterIntensity: 42,
+                });
+              }
+            }
+          }
           if (journal && free && mainPhoto.type === 'image') {
             elements.push({
               ...mainPhoto,
@@ -179,7 +221,7 @@ function buildDesignTemplates(): TemplateDefinition[] {
               fontFamily: theme.font,
               fontWeight: theme.id === 'quest-board' || journal ? 700 : 400,
               rotation: digital || theme.id === 'sugar-dream' ? -2 : 0,
-              align: journal ? 'left' : 'center',
+              align: journal || victory || gallery ? 'left' : stage ? 'right' : 'center',
               color: ink,
               textTexture: theme.texture,
               innerStrokeColor: edge,
@@ -209,9 +251,20 @@ function buildDesignTemplates(): TemplateDefinition[] {
               ...preset.patch,
             });
           }
-          const ornamentX = journal ? 36 : 892;
-          elements.push(createThemeOrnament(theme, ornamentX, photoY + photoHeight - 112, 146));
-          if (free) elements.push(createThemeOrnament(theme, 26, 18, 136));
+          if (gallery) {
+            const mount = createThemeOrnament(theme, 80, photoY, 920);
+            elements.push({ ...mount, height: photoHeight, strokeWidth: 0 });
+          } else if (letter || victory || pair || stage) {
+            const size = pair ? 108 : stage ? 124 : 142;
+            const x = pair ? (width - size) / 2 : stage ? 26 : 886;
+            const y = stage ? photoY + Math.round(photoHeight * 0.74) - 70
+              : photoY + photoHeight - size + 18;
+            elements.push(createThemeOrnament(theme, x, y, size));
+          } else {
+            const ornamentX = journal ? 36 : 892;
+            elements.push(createThemeOrnament(theme, ornamentX, photoY + photoHeight - 112, 146));
+            if (free) elements.push(createThemeOrnament(theme, 26, 18, 136));
+          }
           return {
             id: uid('proj'),
             name: free ? preset.name : `${title} ${mode}`,

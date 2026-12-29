@@ -59,7 +59,36 @@ export function drawThemeCard(ctx: Context, el: InfoCardElement) {
   ctx.stroke();
   ctx.clip();
   ctx.beginPath();
-  if (theme === 'sugar-dream') {
+  if (theme === 'air-letter') {
+    for (let x = 8; x < w - 22; x += 32) {
+      ctx.fillStyle = x % 64 === 8 ? borderColor : el.accentColor;
+      for (const y of [3, h - 12]) {
+        ctx.fill(new Path2D(`M${x} ${y} h16 l-6 9 h-16Z`));
+      }
+    }
+  } else if (theme === 'victory-lap') {
+    ctx.fillStyle = el.accentColor;
+    for (let x = 0; x < w; x += 18) {
+      ctx.fillRect(x, 0, 9, 9);
+      ctx.fillRect(x + 9, 9, 9, 9);
+    }
+  } else if (theme === 'twin-keys') {
+    ctx.roundRect(9, 9, w - 18, h - 18, 34);
+    for (const x of [w / 2 - 9, w / 2 + 9]) {
+      ctx.moveTo(x + 11, h - 13);
+      ctx.arc(x, h - 13, 11, 0, Math.PI * 2);
+    }
+  } else if (theme === 'quiet-gallery') {
+    ctx.fillStyle = el.accentColor;
+    ctx.fillRect(0, 0, 7, h);
+    ctx.fillRect(w - 92, h - 9, 92, 9);
+  } else if (theme === 'sound-stage') {
+    ctx.fillStyle = el.accentColor;
+    for (let x = 10; x < w - 10; x += 8) {
+      const level = 3 + 13 * Math.abs(Math.sin(x / 31) * Math.sin(x / 11));
+      ctx.fillRect(x, h - level, 4, level);
+    }
+  } else if (theme === 'sugar-dream') {
     for (let x = 0; x < w; x += 24) {
       ctx.moveTo(x, 0);
       ctx.arc(x + 12, 0, 12, Math.PI, 0, true);
@@ -118,7 +147,51 @@ export function drawThemeOrnament(ctx: Context, el: ShapeElement) {
     path.ellipse(x, y, w, h, angle, 0, Math.PI * 2);
     paint(path);
   };
-  if (el.shapeKind === 'satin-bow') {
+  if (el.shapeKind === 'flight-mark') {
+    oval(48, 50, 43, 43);
+    oval(48, 50, 37, 37);
+    ctx.fillStyle = el.strokeColor;
+    paint(new Path2D('M16 56 L39 44 L32 25 L40 23 L55 37 Q90 22 74 39 L58 50 L60 74 L53 78 L45 56 L28 64 L20 70 L18 66 L22 60Z'));
+    for (const y of [59, 66, 73]) paint(new Path2D(`M65 ${y} q8 -6 16 0 t16 0`));
+  } else if (el.shapeKind === 'laurel-cup') {
+    paint(new Path2D('M32 20 H68 Q68 54 54 57 V71 L68 78 H32 L46 71 V57 Q32 54 32 20Z'));
+    for (const side of [-1, 1]) {
+      ctx.save();
+      ctx.translate(50, 0);
+      ctx.scale(side, 1);
+      paint(new Path2D('M18 26 H30 Q31 44 14 45Z'));
+      for (let i = 0; i < 6; i++) {
+        const a = i * 0.23;
+        oval(42 * Math.cos(a), 45 + 42 * Math.sin(a), 4, 9, a - 0.34);
+      }
+      ctx.restore();
+    }
+    ctx.fillStyle = el.strokeColor;
+    paint(new Path2D('M50 25 L53 32 L61 33 L55 38 L57 46 L50 42 L43 46 L45 38 L39 33 L47 32Z'));
+  } else if (el.shapeKind === 'heart-key') {
+    ctx.translate(50, 50);
+    ctx.rotate(0.66);
+    paint(new Path2D('M-4 -3 H4 V25 H19 V39 H10 V33 H4 V45 H-4Z'));
+    paint(new Path2D('M0 0 C-54 -36 -8 -55 0 -36 C8 -55 54 -36 0 0Z'));
+    ctx.fillStyle = el.strokeColor;
+    oval(0, -24, 6, 6);
+  } else if (el.shapeKind === 'gallery-corners') {
+    for (let i = 0; i < 4; i++) {
+      paint(new Path2D('M2 2 H96 V4 H4 V96 H2Z'));
+      ctx.translate(100, 0);
+      ctx.rotate(Math.PI / 2);
+    }
+  } else if (el.shapeKind === 'vinyl-disc') {
+    oval(50, 50, 47, 47);
+    ctx.fillStyle = el.strokeColor;
+    oval(50, 50, 43, 43);
+    ctx.strokeStyle = el.fillColor;
+    for (const radius of [38, 33, 28, 22]) oval(50, 50, radius, radius);
+    ctx.fillStyle = el.fillColor;
+    oval(50, 50, 16, 16);
+    ctx.fillStyle = el.strokeColor;
+    oval(50, 50, 5, 5);
+  } else if (el.shapeKind === 'satin-bow') {
     paint(new Path2D('M50 40 L76 90 L61 84 L55 96 L50 56 L39 96 L34 84 L18 90 Z'));
     paint(new Path2D('M50 40 Q-5 -15 6 51 Q9 77 50 45 Q96 78 95 48 Q103 -14 50 40Z'));
     oval(50, 42, 12, 14);
