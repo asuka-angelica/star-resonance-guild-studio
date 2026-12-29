@@ -1214,7 +1214,7 @@ const InfoCardInspector: React.FC<{
   );
   return (
     <div className="space-y-4">
-      <h3 className="text-sm font-extrabold text-slate-900">要項カードのデザイン（14種類・透過対応）</h3>
+      <h3 className="text-sm font-extrabold text-slate-900">要項カードのデザイン（{INFO_CARD_THEME_PRESETS.length}種類・透過対応）</h3>
 
       <button
         onClick={onJumpGuildForm}
@@ -1246,7 +1246,7 @@ const InfoCardInspector: React.FC<{
         </div>
       </div>
 
-      {/* 14種のデザインプリセットギャラリー（分類切替＋スクロール枠でスッキリ表示） */}
+      {/* デザインプリセットギャラリー（分類切替＋スクロール枠でスッキリ表示） */}
       <div className="space-y-2">
         <p className="text-xs font-extrabold text-slate-800">
           ワンクリック デザイン切替（かわいい〜和風・テーマ別）
@@ -1256,7 +1256,7 @@ const InfoCardInspector: React.FC<{
             [
               { id: 'all', label: `すべて(${INFO_CARD_THEME_PRESETS.length})` },
               { id: 'classic', label: '定番・透過(9)' },
-              { id: 'theme', label: 'テーマ別(5)' },
+              { id: 'theme', label: `テーマ別(${DESIGN_THEMES.length})` },
             ] as const
           ).map((t) => (
             <button
