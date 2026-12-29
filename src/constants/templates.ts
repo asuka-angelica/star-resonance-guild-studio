@@ -148,8 +148,53 @@ function buildDesignTemplates(): TemplateDefinition[] {
             photoFilter: theme.filters[index],
             filterIntensity: 75,
           });
-          // 旅の記録の自由加工は、2枚目を小さな記念写真として重ねる
           const mainPhoto = elements[0];
+          let customLayout = true;
+          if (mainPhoto.type === 'image') {
+            const mid = photoY + photoHeight / 2;
+            if (theme.id === 'trio-crest') {
+              const h = Math.min(photoHeight - 50, 716);
+              Object.assign(mainPhoto, { x: 43, y: mid - h / 2, width: 320, height: h,
+                label: '左の仲間', placeholderLabel: '一人目', borderWidth: 5, filterIntensity: 45 });
+              for (const side of [1, 2]) {
+                elements.push({
+                  ...mainPhoto, id: uid('img'), x: 43 + 337 * side,
+                  label: side === 1 ? '中央の仲間' : '右の仲間', placeholderLabel: side === 1 ? '二人目' : '三人目',
+                });
+              }
+              elements.push(createThemeOrnament(theme, 478, mid + h / 2 - 76, 124));
+            } else if (theme.id === 'holy-night') {
+              Object.assign(mainPhoto, { x: 72, width: 936, y: photoY + 32, height: photoHeight - 64,
+                label: 'クリスマスの記念写真', borderRadius: 122, borderWidth: 10, filterIntensity: 42 });
+              for (const [x, y, rotation] of [[4, photoY - 26, -40], [886, photoY + photoHeight - 164, 140]]) {
+                elements.push({ ...createThemeOrnament(theme, x, y, 190), rotation,
+                  fillColor: '#126148', strokeColor: ink });
+              }
+            } else if (theme.id === 'heart-link') {
+              const h = Math.min(photoHeight, 688);
+              Object.assign(mainPhoto, { x: 38, width: 1004, y: mid - h / 2, height: h,
+                label: '二人の合わせポーズ', borderColor: edge, borderRadius: h / 2, borderWidth: 12, filterIntensity: 38 });
+              elements.push({ ...createThemeOrnament(theme, 769, mid + h / 2 - 166, 212), rotation: -14 });
+            } else if (theme.id === 'lone-quill') {
+              const w = Math.min(738, photoHeight * 0.96);
+              Object.assign(mainPhoto, { x: (width - w) / 2, width: w, label: '背中越しの一枚',
+                shadowEnabled: false, borderWidth: 3, filterIntensity: 82 });
+              elements.push(createThemeOrnament(theme, (width + w) / 2 - 92, photoY + photoHeight - 186, 184));
+            } else if (theme.id === 'outtake') {
+              Object.assign(mainPhoto, { x: 48, width: 878, height: photoHeight * 0.82, label: '決めた一枚',
+                placeholderLabel: '決めた一枚', borderWidth: 6, filterIntensity: 46 });
+              const h = Math.round(photoHeight * 0.43);
+              elements.push({
+                ...mainPhoto, id: uid('img'), label: '撮影の裏側', placeholderLabel: 'おまけの一枚',
+                x: 582, y: photoY + photoHeight - h - 10, width: 444, height: h, rotation: 5,
+                borderColor: edge, borderWidth: 14, filterIntensity: 22,
+              });
+              elements.push({ ...createThemeOrnament(theme, 445, photoY + photoHeight - 176, 170), rotation: -10 });
+            } else {
+              customLayout = false;
+            }
+          }
+          // 旅の記録の自由加工は、2枚目を小さな記念写真として重ねる
           if (journal && free && mainPhoto.type === 'image') {
             elements.push({
               ...mainPhoto,
@@ -209,9 +254,11 @@ function buildDesignTemplates(): TemplateDefinition[] {
               ...preset.patch,
             });
           }
-          const ornamentX = journal ? 36 : 892;
-          elements.push(createThemeOrnament(theme, ornamentX, photoY + photoHeight - 112, 146));
-          if (free) elements.push(createThemeOrnament(theme, 26, 18, 136));
+          if (!customLayout) {
+            const ornamentX = journal ? 36 : 892;
+            elements.push(createThemeOrnament(theme, ornamentX, photoY + photoHeight - 112, 146));
+            if (free) elements.push(createThemeOrnament(theme, 26, 18, 136));
+          }
           return {
             id: uid('proj'),
             name: free ? preset.name : `${title} ${mode}`,
