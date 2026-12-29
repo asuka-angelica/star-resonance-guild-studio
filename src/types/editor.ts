@@ -451,7 +451,9 @@ export type ShapeKind =
   | 'wax-seal'
   | 'chrome-star'
   | 'gothic-rose'
-  | 'leaf-sprig';
+  | 'leaf-sprig'
+  | 'magazine-barcode'
+  | 'magazine-fold';
 
 export interface ShapeElement extends BaseElement {
   type: 'shape';

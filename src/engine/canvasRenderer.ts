@@ -1705,6 +1705,70 @@ function drawShapeElement(ctx: CanvasRenderingContext2D, el: ShapeElement) {
       ctx.strokeStyle = hexToRgba(el.strokeColor || '#ffffff', 0.55);
       ctx.stroke();
     }
+  } else if (el.shapeKind === 'magazine-barcode') {
+    // 雑誌表紙の定番「飾りバーコード＆号数・定価風ブロック」（独自描画・色変更OK）
+    const padX = Math.max(8, width * 0.08);
+    const padY = Math.max(6, height * 0.1);
+    if (el.fillOpacity > 0) {
+      drawRoundedRectPath(ctx, 0, 0, width, height, el.borderRadius || 4);
+      ctx.fillStyle = hexToRgba(el.fillColor || '#ffffff', el.fillOpacity);
+      ctx.fill();
+      if (el.strokeWidth > 0) {
+        ctx.lineWidth = Math.min(2, el.strokeWidth);
+        ctx.strokeStyle = hexToRgba(el.strokeColor || '#0f172a', 0.25);
+        ctx.stroke();
+      }
+    }
+    const ink = el.strokeColor || '#0f172a';
+    const topLabelH = Math.max(10, height * 0.17);
+    const bottomLabelH = Math.max(10, height * 0.17);
+    const barTop = padY + topLabelH + 2;
+    const barH = Math.max(14, height - padY * 2 - topLabelH - bottomLabelH - 4);
+    const innerW = Math.max(20, width - padX * 2);
+
+    ctx.fillStyle = ink;
+    ctx.font = `700 ${Math.max(8, Math.round(topLabelH * 0.78))}px "Montserrat", monospace`;
+    ctx.textAlign = 'left';
+    ctx.textBaseline = 'middle';
+    ctx.fillText('ISSUE 01', padX, padY + topLabelH / 2, innerW * 0.55);
+    ctx.textAlign = 'right';
+    ctx.fillText('SPECIAL', width - padX, padY + topLabelH / 2, innerW * 0.45);
+
+    // 決定的なバーパターン（実在ISBNに一致しないダミー）
+    const pattern = [
+      2, 1, 2, 2, 1, 3, 1, 1, 2, 1, 3, 2, 1, 2, 1, 1, 3, 1, 2, 1,
+      2, 1, 1, 3, 2, 1, 1, 2, 3, 1, 2, 1, 1, 2, 2, 1, 3, 1, 2, 1, 2,
+    ];
+    const totalUnits = pattern.reduce((a, b) => a + b, 0);
+    const unitW = innerW / totalUnits;
+    let cx = padX;
+    for (let i = 0; i < pattern.length; i++) {
+      const bw = pattern[i] * unitW;
+      if (i % 2 === 0) {
+        const isGuard = i <= 2 || i >= pattern.length - 3 || (i >= 18 && i <= 22);
+        const h = isGuard ? barH + Math.min(6, bottomLabelH * 0.45) : barH;
+        ctx.fillRect(cx, barTop, Math.max(1, bw - 0.15), h);
+      }
+      cx += bw;
+    }
+
+    ctx.font = `600 ${Math.max(8, Math.round(bottomLabelH * 0.8))}px "Montserrat", monospace`;
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.fillText('0 000000  000000', width / 2, height - padY - bottomLabelH / 2 + 1, innerW);
+  } else if (el.shapeKind === 'magazine-fold') {
+    // 2ページ見開き雑誌の中央綴じ目（ノド）シャドウ
+    const maxA = Math.max(0.1, Math.min(1, el.fillOpacity || 0.75));
+    const grad = ctx.createLinearGradient(0, 0, width, 0);
+    grad.addColorStop(0, hexToRgba(el.fillColor || '#0f172a', 0));
+    grad.addColorStop(0.28, hexToRgba(el.fillColor || '#0f172a', 0.08 * maxA));
+    grad.addColorStop(0.46, hexToRgba(el.fillColor || '#0f172a', 0.28 * maxA));
+    grad.addColorStop(0.5, hexToRgba(el.fillColor || '#0f172a', 0.42 * maxA));
+    grad.addColorStop(0.54, 'rgba(255, 255, 255, 0.22)');
+    grad.addColorStop(0.72, hexToRgba(el.fillColor || '#0f172a', 0.08 * maxA));
+    grad.addColorStop(1, hexToRgba(el.fillColor || '#0f172a', 0));
+    ctx.fillStyle = grad;
+    ctx.fillRect(0, 0, width, height);
   } else {
     drawSeasonalShape(ctx, el);
   }
@@ -2069,6 +2133,7 @@ export function hitTestElement(
       el.type === 'shape' &&
       (el.shapeKind === 'corner-frame' ||
         el.shapeKind === 'gradient-fade' ||
+        el.shapeKind === 'magazine-fold' ||
         (el.shapeKind === 'rect' && el.fillOpacity <= 0.02))
     ) {
       const edgeBand = 24;

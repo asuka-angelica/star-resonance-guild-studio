@@ -4,6 +4,8 @@ import { photoStories } from './photoStories';
 import { portraitTemplates } from './portraitTemplates';
 import { occasionTemplates } from './occasionTemplates';
 import { communityTemplates } from './communityTemplates';
+import { magazineTemplates } from './magazineTemplates';
+import { fashionCovers } from './fashionCovers';
 import {
   ASPECT_CONFIG,
   AspectRatio,
@@ -22,7 +24,7 @@ export interface TemplateDefinition {
   id: string;
   name: string;
   designTheme?: InfoCardTheme;
-  collectionGroup?: 'scene';
+  collectionGroup?: 'scene' | 'magazine';
   category: 'poster' | 'recruit' | 'ss-event' | 'new-year' | 'free';
   aspectRatio: AspectRatio;
   description: string;
@@ -3539,6 +3541,8 @@ export const TEMPLATES: TemplateDefinition[] = [
     },
   },
 
+  ...magazineTemplates(createBaseText),
+  ...fashionCovers(createBaseText).map((t) => ({ ...t, collectionGroup: 'magazine' as const })),
   ...buildDesignTemplates(),
   ...[
     ...photoStories(createBaseText),

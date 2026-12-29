@@ -55,7 +55,7 @@ export const HomeView: React.FC<HomeViewProps> = ({ onOpenProject }) => {
   const [savedReady, setSavedReady] = useState(false);
   const [myGuildPreset, setMyGuildPreset] = useState<GuildInfo | null>(null);
   const [filter, setFilter] = useState<
-    'all' | 'poster' | 'recruit' | 'ss-event' | 'new-year' | 'free' | 'collection' | 'scene'
+    'all' | 'poster' | 'recruit' | 'ss-event' | 'new-year' | 'free' | 'collection' | 'scene' | 'magazine'
   >('all');
   const [themeSubFilter, setThemeSubFilter] = useState<'all' | InfoCardTheme>('all');
   const [ratioFilter, setRatioFilter] = useState<'all' | AspectRatio>('all');
@@ -294,9 +294,11 @@ export const HomeView: React.FC<HomeViewProps> = ({ onOpenProject }) => {
     const matchesCat =
       filter === 'collection'
         ? !!t.designTheme
-        : filter === 'scene'
-          ? t.collectionGroup === 'scene'
-          : filter === 'all' || t.category === filter;
+        : filter === 'magazine'
+          ? t.collectionGroup === 'magazine'
+          : filter === 'scene'
+            ? t.collectionGroup === 'scene'
+            : filter === 'all' || t.category === filter;
     if (!matchesCat) return false;
     if (filter === 'collection' && themeSubFilter !== 'all' && t.designTheme !== themeSubFilter) {
       return false;
@@ -323,7 +325,10 @@ export const HomeView: React.FC<HomeViewProps> = ({ onOpenProject }) => {
   }).filter((g) => g.templates.length > 0);
 
   const classicFilteredTemplates = filteredTemplates.filter(
-    (t) => !t.designTheme && t.collectionGroup !== 'scene'
+    (t) => !t.designTheme && t.collectionGroup !== 'scene' && t.collectionGroup !== 'magazine'
+  );
+  const magazineFilteredTemplates = filteredTemplates.filter(
+    (t) => t.collectionGroup === 'magazine'
   );
   const sceneFilteredTemplates = filteredTemplates.filter((t) => t.collectionGroup === 'scene');
   const useGroupedThemeView =
@@ -750,6 +755,7 @@ export const HomeView: React.FC<HomeViewProps> = ({ onOpenProject }) => {
               {(
                 [
                   { id: 'all', label: 'すべて' },
+                  { id: 'magazine', label: '📖 雑誌風' },
                   { id: 'collection', label: '新作5テーマ' },
                   { id: 'scene', label: 'シーン別・交流' },
                   { id: 'poster', label: '宣伝ポスター' },
@@ -767,11 +773,13 @@ export const HomeView: React.FC<HomeViewProps> = ({ onOpenProject }) => {
                   }}
                   className={`rounded-lg px-2.5 py-1.5 text-xs font-bold transition ${
                     filter === tab.id
-                      ? tab.id === 'collection'
-                        ? 'bg-indigo-600 text-white shadow-sm'
-                        : tab.id === 'scene'
-                          ? 'bg-emerald-600 text-white shadow-sm'
-                          : 'bg-white text-blue-700 shadow-sm'
+                      ? tab.id === 'magazine'
+                        ? 'bg-rose-600 text-white shadow-sm'
+                        : tab.id === 'collection'
+                          ? 'bg-indigo-600 text-white shadow-sm'
+                          : tab.id === 'scene'
+                            ? 'bg-emerald-600 text-white shadow-sm'
+                            : 'bg-white text-blue-700 shadow-sm'
                       : 'text-slate-600 hover:text-slate-900'
                   }`}
                 >
@@ -897,6 +905,32 @@ export const HomeView: React.FC<HomeViewProps> = ({ onOpenProject }) => {
                   </div>
                   <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
                     {classicFilteredTemplates.map(renderTemplateCard)}
+                  </div>
+                </div>
+              )}
+
+              {/* すべてタブ時：2. ファッション雑誌風（5案：表紙4種＋見開き1種） */}
+              {filter === 'all' && magazineFilteredTemplates.length > 0 && (
+                <div className="space-y-3 border-t border-slate-200 pt-5">
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <div>
+                      <h3 className="text-base font-extrabold text-rose-950">
+                        📖 ファッション雑誌風（全{magazineFilteredTemplates.length}種：表紙9種＋見開き1種）
+                      </h3>
+                      <p className="text-xs text-slate-500">
+                        モード・ガーリー・ストリート・白枠トラッド・花のモード・ペアコーデ・夜のジュエル表紙と、本の綴じ目影付き2ページ見開きコーデ特集。
+                      </p>
+                    </div>
+                    <button
+                      type="button"
+                      onClick={() => setFilter('magazine')}
+                      className="rounded-lg border border-rose-200 bg-rose-50 px-3 py-1.5 text-xs font-extrabold text-rose-800 hover:bg-rose-100"
+                    >
+                      雑誌風だけ表示 →
+                    </button>
+                  </div>
+                  <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+                    {magazineFilteredTemplates.map(renderTemplateCard)}
                   </div>
                 </div>
               )}

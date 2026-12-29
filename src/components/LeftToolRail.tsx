@@ -1188,6 +1188,58 @@ export const LeftToolRail: React.FC<LeftToolRailProps> = ({
                     addElement({
                       id: `shp_${Math.random().toString(36).slice(2, 9)}`,
                       type: 'shape',
+                      label: '雑誌バーコード',
+                      x: Math.max(24, project.width - 240),
+                      y: Math.max(24, project.height - 150),
+                      width: 200,
+                      height: 112,
+                      rotation: 0,
+                      opacity: 1,
+                      visible: true,
+                      locked: false,
+                      shapeKind: 'magazine-barcode',
+                      fillColor: '#ffffff',
+                      fillOpacity: 0.94,
+                      strokeColor: '#0f172a',
+                      strokeWidth: 1,
+                      borderRadius: 4,
+                    })
+                  }
+                  className="rounded-lg border border-slate-300 bg-white px-2.5 py-2 text-xs font-bold text-slate-700 hover:bg-slate-50"
+                >
+                  📰 雑誌バーコード
+                </button>
+                <button
+                  onClick={() =>
+                    addElement({
+                      id: `shp_${Math.random().toString(36).slice(2, 9)}`,
+                      type: 'shape',
+                      label: '見開き綴じ目影',
+                      x: Math.round(project.width / 2 - 48),
+                      y: 0,
+                      width: 96,
+                      height: project.height,
+                      rotation: 0,
+                      opacity: 1,
+                      visible: true,
+                      locked: false,
+                      shapeKind: 'magazine-fold',
+                      fillColor: '#0f172a',
+                      fillOpacity: 0.72,
+                      strokeColor: '#0f172a',
+                      strokeWidth: 0,
+                      borderRadius: 0,
+                    })
+                  }
+                  className="rounded-lg border border-slate-300 bg-white px-2.5 py-2 text-xs font-bold text-slate-700 hover:bg-slate-50"
+                >
+                  📖 見開き綴じ目影
+                </button>
+                <button
+                  onClick={() =>
+                    addElement({
+                      id: `shp_${Math.random().toString(36).slice(2, 9)}`,
+                      type: 'shape',
                       label: '名前・ID隠しモザイク',
                       x: Math.round(project.width * 0.35),
                       y: Math.round(project.height * 0.45),
