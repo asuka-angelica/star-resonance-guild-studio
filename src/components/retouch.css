@@ -83,6 +83,17 @@
 .rt .rt-recipe { flex: 4; white-space: normal; overflow-wrap: anywhere; }
 .rt [role=status], .rt-busy { position: absolute; z-index: 1; color: white; background: #111928ed; }
 .rt [role=status] { top: 18%; left: 50%; transform: translateX(-50%); padding: 10px 16px; border-radius: 10px; width: max-content; max-width: 94%; }
+.rt .rt-download {
+  width: min(390px, 94%);
+  max-height: 80dvh;
+  overflow: auto;
+  overflow-wrap: anywhere;
+  top: 10%;
+  box-shadow: 0 6px 24px #0f172a40;
+}
+.rt-download p { margin: 6px 0; font-weight: 500; }
+.rt-download button { color: #203251; }
+.rt-download button:first-child { white-space: normal; flex: 3; }
 .rt-busy { inset: 0; display: grid; place-items: center; }
 @media (max-width: 760px) and (orientation: portrait), (max-width: 570px) {
   .rt { grid-template: auto minmax(0, 1fr) min(42dvh, 370px) / minmax(0, 1fr); }

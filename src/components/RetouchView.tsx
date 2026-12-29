@@ -1,7 +1,7 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { ArrowLeft, Download, Eye, Hand, Minus, Plus, Redo2, Undo2 } from 'lucide-react';
 import { defaults, Edit, Point, renderRetouch, Settings, Stroke, Tool } from '../engine/retouch';
-import { readUploadedImageWithMeta } from '../storage/projectDb';
+import { MAX_EDITOR_DIMENSION, readUploadedImageWithMeta } from '../storage/projectDb';
 import './retouch.css';
 
 const tabs = ['基本', '色別', '光', '瞳', '背景', 'ブラシ', '署名', 'レシピ'] as const;
@@ -51,6 +51,7 @@ export function RetouchView({ file, onExit, onEdit }: Props) {
   const [recipeName, setRecipeName] = useState('');
   const [savedLogo, setSavedLogo] = useState<HTMLImageElement>();
   const [busy, setBusy] = useState(false);
+  const [downloadName, setDownloadName] = useState('');
   const [message, setMessage] = useState('');
   const [error, setError] = useState('');
   const canvas = useRef<HTMLCanvasElement>(null);
@@ -122,6 +123,33 @@ export function RetouchView({ file, onExit, onEdit }: Props) {
     (redo ? setFuture : setPast)(from.slice(0, -1));
     (redo ? setPast : setFuture)((items) => [...items, edit]);
   }
+
+  useEffect(() => {
+    const target = stage.current!;
+    const onWheel = (event: WheelEvent) => {
+      if (!event.ctrlKey && !event.metaKey) return;
+      event.preventDefault();
+      if (!image || busy || stroke.current) return;
+      const delta = event.deltaY * (event.deltaMode === 0 ? 1 : 16);
+      zoomBy(Math.exp(-Math.max(-300, Math.min(300, delta)) / 500), 0, 0,
+        { x: event.clientX, y: event.clientY });
+    };
+    const onKey = (event: KeyboardEvent) => {
+      if (busy || stroke.current || event.isComposing || event.altKey || !(event.ctrlKey || event.metaKey)) return;
+      if (event.target instanceof HTMLElement &&
+        (event.target.isContentEditable || event.target.matches('textarea, input[type=text]'))) return;
+      const key = event.key.toLowerCase();
+      if (key !== 'z' && key !== 'y') return;
+      event.preventDefault();
+      undo(key === 'y' || event.shiftKey);
+    };
+    target.addEventListener('wheel', onWheel, { passive: false });
+    window.addEventListener('keydown', onKey);
+    return () => {
+      target.removeEventListener('wheel', onWheel);
+      window.removeEventListener('keydown', onKey);
+    };
+  }, [busy, image, edit, past, future]);
 
   function choose(next: Tab) {
     setTab(next);
@@ -214,7 +242,7 @@ export function RetouchView({ file, onExit, onEdit }: Props) {
   }
 
   function down(e: React.PointerEvent<HTMLDivElement>) {
-    if (!image || e.button !== 0) return;
+    if (!image || (e.pointerType === 'mouse' && e.button !== 0)) return;
     e.currentTarget.setPointerCapture(e.pointerId);
     pointers.current.set(e.pointerId, { x: e.clientX, y: e.clientY });
     moving.current = !drawing || pointers.current.size > 1;
@@ -259,8 +287,12 @@ export function RetouchView({ file, onExit, onEdit }: Props) {
     const full = document.createElement('canvas');
     try {
       await new Promise((resolve) => setTimeout(resolve, 40));
-      full.width = image.naturalWidth;
-      full.height = image.naturalHeight;
+      // 通常編集ではPNG化の前に縮小し、原寸の作業面と中間画像の確保を避ける。
+      const ratio = editor
+        ? Math.min(1, MAX_EDITOR_DIMENSION / Math.max(image.naturalWidth, image.naturalHeight))
+        : 1;
+      full.width = Math.max(1, Math.round(image.naturalWidth * ratio));
+      full.height = Math.max(1, Math.round(image.naturalHeight * ratio));
       renderRetouch(full, image, edit);
       const blob = await new Promise<Blob | null>((resolve) => full.toBlob(resolve, 'image/png'));
       if (!blob) throw new Error();
@@ -272,7 +304,7 @@ export function RetouchView({ file, onExit, onEdit }: Props) {
         a.href = URL.createObjectURL(blob);
         a.click();
         setTimeout(() => URL.revokeObjectURL(a.href), 60000);
-        setMessage('原寸PNGを書き出しました');
+        setDownloadName(name);
       }
     } catch { setMessage('書き出せませんでした。画像サイズや空き容量をご確認ください。'); }
     finally { full.width = 0; setBusy(false); }
@@ -302,6 +334,14 @@ export function RetouchView({ file, onExit, onEdit }: Props) {
       setMessage('レシピを更新しました');
     } catch { setMessage('端末に保存できませんでした'); }
   }
+
+  const clearTools: Partial<Record<Tab, Tool[]>> = {
+    光: ['light'], 瞳: ['eye'], ブラシ: ['bright', 'dark', 'pen'], 背景: ['protect', 'erase'],
+  };
+  const group = clearTools[tab];
+  const toEditor = (
+    <button disabled={!image || busy} onClick={() => output(true)}>文字入れ（通常編集）へ</button>
+  );
 
   const slider = (name: string, key: Numeric, min = 0) =>
     range(name, s[key], (n) => commit({ ...edit, settings: { ...s, [key]: n } }, key), min);
@@ -370,25 +410,23 @@ export function RetouchView({ file, onExit, onEdit }: Props) {
           {hand && <p>移動中です。手のボタンをもう一度押すと描けます。</p>}
           {tab === '基本' && <>
             <p>{image && image.naturalWidth + ' × ' + image.naturalHeight}　ピンチで拡大・２本指で移動</p>
+            <div className="rt-row">{toEditor}</div>
+            <p>通常編集へは１枚の画像にまとめて渡します（長辺最大{MAX_EDITOR_DIMENSION}px）。レタッチ中の自動保存はありません。</p>
             {slider('明るさ', 'exposure', -100)}
-            {slider('暗部', 'shadows', -100)}
+            {slider('暗い部分', 'shadows', -100)}
             {slider('コントラスト', 'contrast', -100)}
-            {slider('彩度', 'saturation', -100)}
+            {slider('鮮やかさ', 'saturation', -100)}
             {slider('色温度', 'temperature', -100)}
             {slider('粒子', 'grain')}
-            <div className="rt-row">
-              <button onClick={() => commit(initial)}>すべてリセット</button>
-              <button onClick={() => output(true)} disabled={!image || busy}>通常編集へ</button>
-            </div>
-            <p>通常編集へ進むと補正を１枚の画像にまとめます。レタッチは自動保存されません。</p>
+            <button onClick={() => commit(initial)}>すべてリセット</button>
           </>}
           {tab === '色別' && <>
             <p>色ごとに鮮やかさを調整します。</p>
             {slider('赤系', 'red', -100)}{slider('緑系', 'green', -100)}{slider('青系', 'blue', -100)}
           </>}
           {tab === '光' && <>
-            {slider('ブルーム', 'bloom')}
-            {slider('発光のしきい値', 'threshold')}
+            {slider('ふんわり発光', 'bloom')}
+            {slider('光る明るさ', 'threshold')}
             {slider('広がり', 'spread')}
             <p>光を足す場所をタップ。太さと色は次の光源に反映されます。</p>
             {brush}
@@ -412,7 +450,6 @@ export function RetouchView({ file, onExit, onEdit }: Props) {
             {slider('輪郭発光', 'rim')}
             <label className="rt-row">輪郭の色<input type="color" value={s.rimColor}
               onChange={(e) => commit({ ...edit, settings: { ...s, rimColor: e.target.value } }, 'rimColor')} /></label>
-            <button onClick={() => commit({ ...edit, strokes: edit.strokes.filter((p) => !['protect', 'erase'].includes(p.tool)) })}>保護範囲をクリア</button>
           </>}
           {tab === 'ブラシ' && <>
             <p>加工したい部分だけをなぞります。太さと濃さは次の一筆に反映されます。</p>
@@ -460,10 +497,27 @@ export function RetouchView({ file, onExit, onEdit }: Props) {
               <button onClick={() => { if (confirm('レシピを削除しますか？')) saveRecipes(recipes.filter((item) => item !== r)); }}>削除</button>
             </div>)}
           </>}
+          {group && (
+            <button disabled={!edit.strokes.some((item) => group.includes(item.tool))}
+              onClick={() => commit({ ...edit, strokes: edit.strokes.filter((item) => !group.includes(item.tool)) })}>
+              {tab === '背景' ? '保護範囲' : tab === '光' ? '追加した光' : tab === '瞳' ? '瞳の光' : 'ブラシの筆跡'}をクリア
+            </button>
+          )}
         </section>
       </aside>
       {message && <div role="status">{message}</div>}
-      {busy && <div className="rt-busy">原寸で書き出し中…</div>}
+      {downloadName && (
+        <div className="rt-download" role="status">
+          <strong>原寸PNGのダウンロードを開始しました</strong>
+          <p>{downloadName}</p>
+          <p>ブラウザの「ダウンロード」をご確認ください。スマホでは「ファイル」や、保存方法によっては「写真」に入ります。</p>
+          <div className="rt-row">
+            {toEditor}
+            <button onClick={() => setDownloadName('')}>閉じる</button>
+          </div>
+        </div>
+      )}
+      {busy && <div className="rt-busy">書き出し中…</div>}
     </div>
   );
 }

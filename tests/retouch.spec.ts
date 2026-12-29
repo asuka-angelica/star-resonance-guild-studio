@@ -48,6 +48,12 @@ test('スマホの瞳加筆・比較・取り消し・原寸PNG', async ({ page 
   const data = await readFile(await (await save).path());
   expect(data.readUInt32BE(16)).toBe(2700);
   expect(data.readUInt32BE(20)).toBe(1200);
+  const notice = page.locator('.rt-download');
+  await expect(notice).toContainText('test-retouch.png');
+  await expect(notice).toContainText('「ダウンロード」');
+  await expect(notice.getByRole('button', { name: '文字入れ（通常編集）へ' })).toBeInViewport();
+  await button(page, '閉じる').tap();
+  await expect(notice).toHaveCount(0);
 });
 
 test('２本指で描画せず拡大、背景保護、画面回転、レシピと署名の再利用', async ({ page }) => {
@@ -97,14 +103,69 @@ test('光・部分補正と通常編集への受け渡し', async ({ page }) => 
   await openPhoto(page);
   await button(page, '光').tap();
   const before = await snapshot(page);
-  await page.getByLabel('ブルーム', { exact: true }).fill('80');
+  await page.getByLabel('ふんわり発光', { exact: true }).fill('80');
   await expect.poll(() => snapshot(page)).not.toBe(before);
   await button(page, 'ブラシ').tap();
   const lit = await snapshot(page);
   await page.locator('.rt-stage').tap();
   await expect.poll(() => snapshot(page)).not.toBe(lit);
   await button(page, '基本').tap();
-  await button(page, '通常編集へ').tap();
+  await button(page, '文字入れ（通常編集）へ').tap();
   await expect(page.locator('.rt')).toHaveCount(0);
-  await expect(page.locator('canvas').first()).toBeVisible();
+  await expect(page.locator('canvas').first()).toHaveAttribute('width', '2560');
+  await expect(page.locator('canvas').first()).toHaveAttribute('height', '1138');
+});
+
+test('光・瞳・ブラシを個別に消しても他の補正は残る', async ({ page }) => {
+  await openPhoto(page);
+  await page.getByLabel('明るさ', { exact: true }).fill('20');
+  await button(page, '光').tap();
+  const corrected = await snapshot(page);
+  const stage = page.locator('.rt-stage');
+  await stage.tap();
+  await expect.poll(() => snapshot(page)).not.toBe(corrected);
+  const light = await snapshot(page);
+  await button(page, '瞳').tap();
+  await stage.tap();
+  await expect.poll(() => snapshot(page)).not.toBe(light);
+  const eyes = await snapshot(page);
+  await button(page, 'ブラシ').tap();
+  await stage.tap();
+  await expect.poll(() => snapshot(page)).not.toBe(eyes);
+  await button(page, 'ブラシの筆跡をクリア').tap();
+  await expect.poll(() => snapshot(page)).toBe(eyes);
+  await button(page, '瞳').tap();
+  await button(page, '瞳の光をクリア').tap();
+  await expect.poll(() => snapshot(page)).toBe(light);
+  await button(page, '光').tap();
+  await button(page, '追加した光をクリア').tap();
+  await expect.poll(() => snapshot(page)).toBe(corrected);
+  await button(page, '取り消す').tap();
+  await expect.poll(() => snapshot(page)).toBe(light);
+});
+
+test.describe('PC操作', () => {
+  test.use({ isMobile: false, hasTouch: false, viewport: { width: 1280, height: 800 } });
+
+  test('キーボードの取り消し・やり直し、Ctrl＋ホイールと右クリック抑止', async ({ page }) => {
+    await openPhoto(page);
+    const stage = page.locator('.rt-stage');
+    await button(page, '瞳').click();
+    await stage.click({ button: 'right' });
+    await expect(button(page, '取り消す')).toBeDisabled();
+    await stage.click();
+    await page.keyboard.press('Control+z');
+    await expect(button(page, 'やり直す')).toBeEnabled();
+    await page.keyboard.press('Control+y');
+    await expect(button(page, 'やり直す')).toBeDisabled();
+    await stage.hover();
+    await page.keyboard.down('Control');
+    await page.mouse.wheel(0, -120);
+    await page.keyboard.up('Control');
+    await expect(button(page, '全体表示')).not.toHaveText('100%');
+    await button(page, 'レシピ').click();
+    await page.getByLabel('レシピ名').fill('入力中');
+    await page.keyboard.press('Control+z');
+    await expect(button(page, 'やり直す')).toBeDisabled();
+  });
 });

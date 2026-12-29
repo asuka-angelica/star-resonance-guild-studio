@@ -321,6 +321,8 @@ export async function loadMyCustomBadges(): Promise<CustomBadgeItem[]> {
   }
 }
 
+export const MAX_EDITOR_DIMENSION = 2560;
+
 export interface UploadedImageMeta {
   dataUrl: string;
   width: number;
@@ -333,7 +335,7 @@ export interface UploadedImageMeta {
  */
 export function readUploadedImageWithMeta(
   file: Blob,
-  maxDimension = 2560
+  maxDimension = MAX_EDITOR_DIMENSION
 ): Promise<UploadedImageMeta> {
   return new Promise((resolve, reject) => {
     const reader = new FileReader();

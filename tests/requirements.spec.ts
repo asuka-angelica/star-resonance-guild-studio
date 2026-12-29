@@ -1042,15 +1042,12 @@ test.describe('F-14 / F-15: 自動保存・複製使いまわし・マイギル�
 
     const beforeCardCount = await duplicateBtn.count();
     await duplicateBtn.first().click();
-    await page.waitForTimeout(400);
 
-    // 複製ボタン押下で履歴件数が増えるか、複製された編集画面へ遷移すること
-    const transitionedToEditor = await hasMainEditorCanvas(page);
-    const afterCardCount = await duplicateBtn.count();
-    expect(
-      transitionedToEditor || afterCardCount > beforeCardCount,
-      '過去作品の複製操作が反映されませんでした'
-    ).toBe(true);
+    // 保存と描画の完了時間は端末によって異なるため、複製結果を待つ。
+    await expect.poll(async () => {
+      const transitionedToEditor = await hasMainEditorCanvas(page);
+      return transitionedToEditor || (await duplicateBtn.count()) > beforeCardCount;
+    }, { message: '過去作品の複製操作が反映されませんでした' }).toBe(true);
   });
 
   test('TC-F14-03: マイギルド情報を記憶し、別テンプレートへ即流し込みできる', async ({ page }) => {
