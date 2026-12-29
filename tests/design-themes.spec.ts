@@ -7,7 +7,7 @@ import { THEME_FILTERS } from '../src/constants/themeFilters';
 import { FONT_OPTIONS } from '../src/constants/fonts';
 import { DEFAULT_GUILD_INFO, DEFAULT_SS_EVENT_INFO } from '../src/types/editor';
 
-test('新作5テーマの15テンプレートに素材や固定の活動条件を含めない', () => {
+test('世界観テーマ別の15テンプレートに素材や固定の活動条件を含めない', () => {
   expect(new Set(TEMPLATES.map((t) => t.id)).size).toBe(TEMPLATES.length);
   expect(TEMPLATES.at(-1)?.id).toBe('blank-free');
   expect(new Set(FONT_OPTIONS.map((f) => f.family)).size).toBe(39);
@@ -43,11 +43,11 @@ test('新作5テーマの15テンプレートに素材や固定の活動条件�
   }
 });
 
-test('新作だけに絞り込み、自由加工から専用枠とフィルターを選択できる', async ({ page }) => {
+test('テーマ別だけに絞り込み、自由加工から専用枠とフィルターを選択できる', async ({ page }) => {
   const errors: string[] = [];
   page.on('pageerror', (e) => errors.push(e.message));
   await page.goto(process.env.TEST_TARGET_URL!, { waitUntil: 'domcontentloaded' });
-  await page.getByRole('button', { name: '新作5テーマ' }).click();
+  await page.getByRole('button', { name: 'テーマ別（5種）' }).click();
   await expect(page.locator('h3').filter({ hasText: /・(自由加工|SS集会|ギルド募集)$/ })).toHaveCount(15);
   await page.getByText('ふわもこシュガー・自由加工', { exact: true }).click();
   const canvas = page.locator('canvas').first();

@@ -419,8 +419,13 @@ export const HomeView: React.FC<HomeViewProps> = ({ onOpenProject }) => {
   };
 
   if (retouchFile) {
-    return <RetouchView file={retouchFile} onExit={() => setRetouchFile(undefined)}
-      onEdit={openOriginal} />;
+    return (
+      <RetouchView
+        file={retouchFile}
+        onExit={() => setRetouchFile(undefined)}
+        onEdit={openOriginal}
+      />
+    );
   }
 
   return (
@@ -587,28 +592,51 @@ export const HomeView: React.FC<HomeViewProps> = ({ onOpenProject }) => {
             </button>
           </div>
 
+          {/* 手元のSS1枚からすぐ開始（文字と飾り ／ SSレタッチ） */}
           <div className="grid grid-cols-2 gap-2 sm:gap-3">
             <div className="flex flex-col gap-2 rounded-xl border border-sky-200 bg-sky-50 p-2.5 sm:p-4">
               <h2 className="flex items-center gap-1.5 text-sm font-extrabold text-sky-900">
                 <ImageIcon className="h-4 w-4 shrink-0" />文字と飾り
               </h2>
-              <p className="flex-1 text-xs leading-relaxed text-slate-700">元の縦横比で文字やスタンプを追加。長辺は最大2560px。</p>
-              <button type="button" onClick={() => originalSsInputRef.current?.click()}
-                className="min-h-11 rounded-lg bg-blue-600 px-1 text-xs font-bold text-white hover:bg-blue-700">
-                <span className="max-sm:sr-only">元のSSサイズから始める</span><span className="sm:hidden" aria-hidden="true">SSに文字を入れる</span>
+              <p className="flex-1 text-xs leading-relaxed text-slate-700">
+                元の縦横比で文字やスタンプを追加。長辺は最大2560px。
+              </p>
+              <button
+                type="button"
+                onClick={() => originalSsInputRef.current?.click()}
+                className="min-h-11 rounded-lg bg-blue-600 px-1 text-xs font-bold text-white hover:bg-blue-700"
+              >
+                <span className="max-sm:sr-only">元のSSサイズから始める</span>
+                <span className="sm:hidden" aria-hidden="true">SSに文字を入れる</span>
               </button>
-              <input ref={originalSsInputRef} type="file" accept="image/*"
-                aria-label="元のSSサイズから始める画像を選択" onChange={handleStartFromOriginalSs} className="hidden" />
+              <input
+                ref={originalSsInputRef}
+                type="file"
+                accept="image/*"
+                aria-label="元のSSサイズから始める画像を選択"
+                onChange={handleStartFromOriginalSs}
+                className="hidden"
+              />
             </div>
             <div className="flex flex-col gap-2 rounded-xl border border-indigo-200 bg-indigo-50 p-2.5 sm:p-4">
               <h2 className="flex items-center gap-1.5 text-sm font-extrabold text-indigo-900">
                 <Sparkles className="h-4 w-4 shrink-0" />SSレタッチ
               </h2>
-              <p className="flex-1 text-xs leading-relaxed text-slate-700">瞳の光や背景ぼかしで仕上げて、原寸PNGで保存。</p>
+              <p className="flex-1 text-xs leading-relaxed text-slate-700">
+                瞳の光や背景ぼかしで仕上げて、原寸PNGで保存。
+              </p>
               <label className="flex min-h-11 cursor-pointer items-center justify-center rounded-lg bg-indigo-600 px-1 text-xs font-bold text-white hover:bg-indigo-700 focus-within:ring-2">
                 SSをレタッチ
-                <input className="sr-only" aria-label="レタッチするSSを選択" type="file" accept="image/png,image/jpeg,image/webp"
-                  onChange={(e) => { setRetouchFile(e.target.files?.[0]); e.target.value = ''; }} />
+                <input
+                  className="sr-only"
+                  aria-label="レタッチするSSを選択"
+                  type="file"
+                  accept="image/png,image/jpeg,image/webp"
+                  onChange={(e) => {
+                    setRetouchFile(e.target.files?.[0]);
+                    e.target.value = '';
+                  }}
+                />
               </label>
             </div>
           </div>
@@ -764,12 +792,12 @@ export const HomeView: React.FC<HomeViewProps> = ({ onOpenProject }) => {
               {(
                 [
                   { id: 'all', label: 'すべて' },
-                  { id: 'magazine', label: '📖 雑誌風' },
-                  { id: 'collection', label: '新作5テーマ' },
-                  { id: 'scene', label: 'シーン別・交流' },
                   { id: 'poster', label: '宣伝ポスター' },
                   { id: 'recruit', label: 'メンバー募集' },
                   { id: 'ss-event', label: 'SS集会・撮影会' },
+                  { id: 'scene', label: 'シーン別・交流' },
+                  { id: 'magazine', label: '📖 雑誌風' },
+                  { id: 'collection', label: 'テーマ別（5種）' },
                   { id: 'new-year', label: '🎍 年賀状' },
                   { id: 'free', label: '自由加工・白紙' },
                 ] as const
@@ -842,7 +870,7 @@ export const HomeView: React.FC<HomeViewProps> = ({ onOpenProject }) => {
             </div>
           </div>
 
-          {/* 新作5テーマ選択時のテーマ別クイック絞り込みピル */}
+          {/* テーマ別選択時のクイック絞り込みピル */}
           {filter === 'collection' && (
             <div className="flex flex-wrap items-center gap-1.5 rounded-2xl border border-indigo-200/80 bg-indigo-50/50 px-3.5 py-2.5">
               <span className="mr-1 text-[11px] font-extrabold text-indigo-900">テーマで絞る:</span>
@@ -918,32 +946,6 @@ export const HomeView: React.FC<HomeViewProps> = ({ onOpenProject }) => {
                 </div>
               )}
 
-              {/* すべてタブ時：2. ファッション雑誌風（5案：表紙4種＋見開き1種） */}
-              {filter === 'all' && magazineFilteredTemplates.length > 0 && (
-                <div className="space-y-3 border-t border-slate-200 pt-5">
-                  <div className="flex flex-wrap items-center justify-between gap-2">
-                    <div>
-                      <h3 className="text-base font-extrabold text-rose-950">
-                        📖 ファッション雑誌風（全{magazineFilteredTemplates.length}種：表紙9種＋見開き1種）
-                      </h3>
-                      <p className="text-xs text-slate-500">
-                        モード・ガーリー・ストリート・白枠トラッド・花のモード・ペアコーデ・夜のジュエル表紙と、本の綴じ目影付き2ページ見開きコーデ特集。
-                      </p>
-                    </div>
-                    <button
-                      type="button"
-                      onClick={() => setFilter('magazine')}
-                      className="rounded-lg border border-rose-200 bg-rose-50 px-3 py-1.5 text-xs font-extrabold text-rose-800 hover:bg-rose-100"
-                    >
-                      雑誌風だけ表示 →
-                    </button>
-                  </div>
-                  <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
-                    {magazineFilteredTemplates.map(renderTemplateCard)}
-                  </div>
-                </div>
-              )}
-
               {/* すべてタブ時：2. シーン別・交流レイアウト（20種） */}
               {filter === 'all' && sceneFilteredTemplates.length > 0 && (
                 <div className="space-y-3 border-t border-slate-200 pt-5">
@@ -970,13 +972,39 @@ export const HomeView: React.FC<HomeViewProps> = ({ onOpenProject }) => {
                 </div>
               )}
 
-              {/* 新作5テーマ：テーマごとに「ギルド募集(4:5) / SS集会(9:16) / 自由加工(1:1)」の3枚1行でスッキリ整理 */}
+              {/* すべてタブ時：3. ファッション雑誌風（全10種：表紙9種＋見開き1種） */}
+              {filter === 'all' && magazineFilteredTemplates.length > 0 && (
+                <div className="space-y-3 border-t border-slate-200 pt-5">
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <div>
+                      <h3 className="text-base font-extrabold text-rose-950">
+                        📖 ファッション雑誌風（全{magazineFilteredTemplates.length}種：表紙9種＋見開き1種）
+                      </h3>
+                      <p className="text-xs text-slate-500">
+                        モード・ガーリー・ストリート・白枠トラッド・花のモード・ペアコーデ・夜のジュエル表紙と、本の綴じ目影付き2ページ見開きコーデ特集。
+                      </p>
+                    </div>
+                    <button
+                      type="button"
+                      onClick={() => setFilter('magazine')}
+                      className="rounded-lg border border-rose-200 bg-rose-50 px-3 py-1.5 text-xs font-extrabold text-rose-800 hover:bg-rose-100"
+                    >
+                      雑誌風だけ表示 →
+                    </button>
+                  </div>
+                  <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+                    {magazineFilteredTemplates.map(renderTemplateCard)}
+                  </div>
+                </div>
+              )}
+
+              {/* 世界観テーマ別（5種）：テーマごとに「ギルド募集(4:5) / SS集会(9:16) / 自由加工(1:1)」の3枚1行でスッキリ整理 */}
               <div className="space-y-5">
                 {filter === 'all' && (
                   <div className="flex flex-wrap items-center justify-between gap-2 border-t border-slate-200 pt-5">
                     <div>
                       <h3 className="text-base font-extrabold text-indigo-950">
-                        ✨ 新作5テーマ コレクション（全15種：各テーマ3サイズ）
+                        🎨 世界観テーマ別コレクション（全15種：5テーマ×3サイズ）
                       </h3>
                       <p className="text-xs text-slate-500">
                         テーマごとに「ギルド募集（4:5）」「SS集会（9:16）」「自由加工（1:1）」の3種類をそろえています。

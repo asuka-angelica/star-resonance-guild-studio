@@ -174,7 +174,7 @@ export const GuildInfoForm: React.FC = () => {
             [
               { id: 'all', label: `すべて(${INFO_CARD_THEME_PRESETS.length})` },
               { id: 'classic', label: '定番・透過(9)' },
-              { id: 'theme', label: '新作テーマ(5)' },
+              { id: 'theme', label: 'テーマ別(5)' },
             ] as const
           ).map((t) => (
             <button

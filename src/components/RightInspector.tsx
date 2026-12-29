@@ -884,7 +884,7 @@ const ImageInspector: React.FC<{
             [
               { id: 'all', label: `すべて(${PHOTO_FILTER_OPTIONS.length})` },
               { id: 'classic', label: '定番' },
-              { id: 'theme', label: '新作テーマ' },
+              { id: 'theme', label: 'テーマ別' },
               { id: 'clear-emo', label: '透明感・エモ' },
               { id: 'warm-film', label: 'あたたか・映画' },
             ] as { id: PhotoFilterCategory | 'classic' | 'theme'; label: string }[]
@@ -1249,14 +1249,14 @@ const InfoCardInspector: React.FC<{
       {/* 14種のデザインプリセットギャラリー（分類切替＋スクロール枠でスッキリ表示） */}
       <div className="space-y-2">
         <p className="text-xs font-extrabold text-slate-800">
-          ワンクリック デザイン切替（かわいい〜和風・新作5テーマ）
+          ワンクリック デザイン切替（かわいい〜和風・テーマ別）
         </p>
         <div className="grid grid-cols-3 gap-1 rounded-lg bg-slate-100 p-0.5 text-[10px] font-bold">
           {(
             [
               { id: 'all', label: `すべて(${INFO_CARD_THEME_PRESETS.length})` },
               { id: 'classic', label: '定番・透過(9)' },
-              { id: 'theme', label: '新作テーマ(5)' },
+              { id: 'theme', label: 'テーマ別(5)' },
             ] as const
           ).map((t) => (
             <button
