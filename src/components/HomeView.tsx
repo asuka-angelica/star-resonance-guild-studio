@@ -26,6 +26,7 @@ import {
   Project,
   ProjectSummary,
 } from '../types/editor';
+import { RetouchView } from './RetouchView';
 import { TEMPLATES, TemplateDefinition } from '../constants/templates';
 import { DESIGN_THEMES } from '../constants/designThemes';
 import { INFO_CARD_THEME_PRESETS } from '../constants/infoCardThemes';
@@ -66,6 +67,7 @@ export const HomeView: React.FC<HomeViewProps> = ({ onOpenProject }) => {
   const [templateThumbs, setTemplateThumbs] =
     useState<Record<string, string>>(cachedTemplateThumbs);
   const fileInputRef = useRef<HTMLInputElement>(null);
+  const [retouchFile, setRetouchFile] = useState<File>();
   const originalSsInputRef = useRef<HTMLInputElement>(null);
 
   // テンプレートの実物Canvas縮小プレビューを保存済み作品読み込み完了後に段階生成＆キャッシュ
@@ -153,9 +155,12 @@ export const HomeView: React.FC<HomeViewProps> = ({ onOpenProject }) => {
   const handleStartFromOriginalSs = async (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
     e.target.value = '';
-    if (!file) return;
+    if (file) await openOriginal(file);
+  };
+
+  const openOriginal = async (file: File) => {
     try {
-      const meta = await readUploadedImageWithMeta(file, 2560);
+      const meta = await readUploadedImageWithMeta(file);
       const assetId = `asset_${Math.random().toString(36).slice(2, 10)}`;
       await saveAssetToDb(assetId, meta.dataUrl);
       const now = Date.now();
@@ -217,6 +222,7 @@ export const HomeView: React.FC<HomeViewProps> = ({ onOpenProject }) => {
       await saveProjectToDb(project);
       onOpenProject(project, { [assetId]: meta.dataUrl });
     } catch (err) {
+      if (retouchFile) throw err;
       showToast(err instanceof Error ? err.message : '画像の読み込みに失敗しました');
     }
   };
@@ -412,6 +418,11 @@ export const HomeView: React.FC<HomeViewProps> = ({ onOpenProject }) => {
     return `${d.getFullYear()}/${pad(d.getMonth() + 1)}/${pad(d.getDate())} ${pad(d.getHours())}:${pad(d.getMinutes())}`;
   };
 
+  if (retouchFile) {
+    return <RetouchView file={retouchFile} onExit={() => setRetouchFile(undefined)}
+      onEdit={openOriginal} />;
+  }
+
   return (
     <div
       onDragOver={(e) => {
@@ -576,32 +587,30 @@ export const HomeView: React.FC<HomeViewProps> = ({ onOpenProject }) => {
             </button>
           </div>
 
-          {/* 元の画像（SS）サイズからそのまま始める */}
-          <div className="flex flex-wrap items-center justify-between gap-2.5 rounded-xl border border-sky-200 bg-gradient-to-r from-sky-50 via-blue-50/80 to-indigo-50/70 px-4 py-3 shadow-2xs">
-            <div className="flex flex-wrap items-center gap-2">
-              <span className="rounded-full bg-blue-600 px-2.5 py-0.5 text-[11px] font-extrabold text-white">
-                🖼️ 元の画像サイズで開始
-              </span>
-              <span className="text-xs font-bold text-slate-700">
-                選んだSSの縦横比・解像度のまま切り抜きゼロで加工スタート（横長・縦長・ウルトラワイド対応）
-              </span>
+          <div className="grid grid-cols-2 gap-2 sm:gap-3">
+            <div className="flex flex-col gap-2 rounded-xl border border-sky-200 bg-sky-50 p-2.5 sm:p-4">
+              <h2 className="flex items-center gap-1.5 text-sm font-extrabold text-sky-900">
+                <ImageIcon className="h-4 w-4 shrink-0" />文字と飾り
+              </h2>
+              <p className="flex-1 text-xs leading-relaxed text-slate-700">元の縦横比で文字やスタンプを追加。長辺は最大2560px。</p>
+              <button type="button" onClick={() => originalSsInputRef.current?.click()}
+                className="min-h-11 rounded-lg bg-blue-600 px-1 text-xs font-bold text-white hover:bg-blue-700">
+                <span className="max-sm:sr-only">元のSSサイズから始める</span><span className="sm:hidden" aria-hidden="true">SSに文字を入れる</span>
+              </button>
+              <input ref={originalSsInputRef} type="file" accept="image/*"
+                aria-label="元のSSサイズから始める画像を選択" onChange={handleStartFromOriginalSs} className="hidden" />
             </div>
-            <button
-              type="button"
-              onClick={() => originalSsInputRef.current?.click()}
-              className="inline-flex shrink-0 items-center gap-1.5 rounded-lg bg-blue-600 px-3.5 py-2 text-xs font-extrabold text-white shadow-xs transition hover:bg-blue-700"
-            >
-              <ImageIcon className="h-3.5 w-3.5" />
-              元のSSサイズから始める →
-            </button>
-            <input
-              ref={originalSsInputRef}
-              type="file"
-              accept="image/*"
-              aria-label="元のSSサイズから始める画像を選択"
-              onChange={handleStartFromOriginalSs}
-              className="hidden"
-            />
+            <div className="flex flex-col gap-2 rounded-xl border border-indigo-200 bg-indigo-50 p-2.5 sm:p-4">
+              <h2 className="flex items-center gap-1.5 text-sm font-extrabold text-indigo-900">
+                <Sparkles className="h-4 w-4 shrink-0" />SSレタッチ
+              </h2>
+              <p className="flex-1 text-xs leading-relaxed text-slate-700">瞳の光や背景ぼかしで仕上げて、原寸PNGで保存。</p>
+              <label className="flex min-h-11 cursor-pointer items-center justify-center rounded-lg bg-indigo-600 px-1 text-xs font-bold text-white hover:bg-indigo-700 focus-within:ring-2">
+                SSをレタッチ
+                <input className="sr-only" aria-label="レタッチするSSを選択" type="file" accept="image/png,image/jpeg,image/webp"
+                  onChange={(e) => { setRetouchFile(e.target.files?.[0]); e.target.value = ''; }} />
+              </label>
+            </div>
           </div>
 
           {/* 小さく設置：季節の年賀状ポストモード */}
