@@ -141,7 +141,7 @@ export function paint(ctx: CanvasRenderingContext2D, stroke: Stroke) {
   ctx.restore();
 }
 
-export function renderRetouch(canvas: HTMLCanvasElement, image: HTMLImageElement, edit: Edit, showMask = false) {
+export function renderRetouch(canvas: HTMLCanvasElement, image: HTMLImageElement | HTMLCanvasElement, edit: Edit, showMask = false) {
   // 補正のピクセル読み戻しで描画方式が途中で変わり、縮小時の輪郭が揺れるのを防ぐ。
   const ctx = canvas.getContext('2d', { willReadFrequently: true });
   if (!ctx) throw new Error('描画に失敗しました');

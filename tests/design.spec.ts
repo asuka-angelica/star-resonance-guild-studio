@@ -774,6 +774,7 @@ test('DT-07: Auto-Save Debounce, Thumbnail Generation & Duplicate Isolation', as
 
   // Verify saved project card renders with a generated thumbnail image
   const resumeButtons = page.getByRole('button', { name: /つづき|開く|編集/ });
+  await expect(resumeButtons.first()).toBeVisible();
   const initialSavedCount = await resumeButtons.count();
   expect(initialSavedCount, 'At least one auto-saved project card must appear on Home').toBeGreaterThanOrEqual(1);
 

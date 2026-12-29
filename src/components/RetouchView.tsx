@@ -1,4 +1,4 @@
-import React, { useEffect, useRef, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { ArrowLeft, Download, Eye, Hand, Minus, Plus, Redo2, Undo2 } from 'lucide-react';
 import { defaults, Edit, Point, renderRetouch, Settings, Stroke, Tool } from '../engine/retouch';
 import { MAX_EDITOR_DIMENSION, readUploadedImageWithMeta } from '../storage/projectDb';
@@ -67,6 +67,17 @@ export function RetouchView({ file, onExit, onEdit }: Props) {
   const scale = image ? Math.min(1, 1440 / Math.max(image.naturalWidth, image.naturalHeight)) : 1;
   const w = image ? Math.max(1, Math.round(image.naturalWidth * scale)) : 1;
   const h = image ? Math.max(1, Math.round(image.naturalHeight * scale)) : 1;
+  // 縮小は画像の読み込み時に一度だけ行い、比較・取り消しも同じ画素を使う。
+  const preview = useMemo(() => {
+    if (!image || scale === 1) return image;
+    const source = document.createElement('canvas');
+    source.width = w;
+    source.height = h;
+    const context = source.getContext('2d');
+    if (!context) return image;
+    context.drawImage(image, 0, 0, w, h);
+    return source;
+  }, [image, scale, w, h]);
   const s = edit.settings;
   const protectedArea = edit.strokes.some((item) => item.tool === 'protect');
 
@@ -94,15 +105,15 @@ export function RetouchView({ file, onExit, onEdit }: Props) {
   }, [message]);
 
   useEffect(() => {
-    if (!image) return;
+    if (!preview) return;
     const id = requestAnimationFrame(() => {
       if (!canvas.current) return;
       try {
-        renderRetouch(canvas.current, image, compare ? initial : edit, !compare && tab === '背景' && mask);
+        renderRetouch(canvas.current, preview, compare ? initial : edit, !compare && tab === '背景' && mask);
       } catch { setError('プレビューを作成できません。画像サイズをご確認ください。'); }
     });
     return () => cancelAnimationFrame(id);
-  }, [image, edit, compare, tab, mask]);
+  }, [preview, edit, compare, tab, mask]);
 
   function commit(next: Edit, key = '') {
     const now = Date.now();
