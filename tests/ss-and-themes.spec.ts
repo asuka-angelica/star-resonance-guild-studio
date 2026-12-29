@@ -2,8 +2,8 @@ import { expect, test } from '@playwright/test';
 
 const TARGET_URL = process.env.TEST_TARGET_URL!;
 
-test.describe('新機能検証：募集要項14種デザイン＆SS集会・撮影会機能', () => {
-  test('1. 14種類の個性派デザインをワンクリックで切り替え、キャンバスへ即時描画される', async ({
+test.describe('新機能検証：募集要項19種デザイン＆SS集会・撮影会機能', () => {
+  test('1. 19種類の個性派デザインをワンクリックで切り替え、キャンバスへ即時描画される', async ({
     page,
   }) => {
     const errors: string[] = [];
@@ -31,6 +31,11 @@ test.describe('新機能検証：募集要項14種デザイン＆SS集会・撮�
       'Y2Kデジタルポップ',
       'ゴシックロマンス',
       '木漏れ日と旅の記録',
+      '寄り道マップ',
+      '雨宿りの窓辺',
+      '放課後シール帳',
+      '仮面舞踏会',
+      '染色見本室',
     ];
 
     const hashes = new Set<string>();
@@ -41,7 +46,7 @@ test.describe('新機能検証：募集要項14種デザイン＆SS集会・撮�
       hashes.add(hash);
     }
 
-    // 14種すべて視覚的に異なるデザインとして描画されていること
+    // 19種すべて視覚的に異なるデザインとして描画されていること
     expect(hashes.size).toBe(themes.length);
     // 1クリック透過切替（透明0%）が動作すること
     await page.getByRole('button', { name: '透明0%' }).first().click();

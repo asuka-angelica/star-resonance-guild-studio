@@ -150,6 +150,64 @@ function buildDesignTemplates(): TemplateDefinition[] {
           });
           // 旅の記録の自由加工は、2枚目を小さな記念写真として重ねる
           const mainPhoto = elements[0];
+          const map = theme.id === 'location-scout';
+          const rain = theme.id === 'rain-glass';
+          const booth = theme.id === 'sticker-booth';
+          const ball = theme.id === 'velvet-ball';
+          const dye = theme.id === 'dye-sample';
+          if (mainPhoto.type === 'image') {
+            if (map) {
+              const size = free ? 340 : event ? 296 : 214;
+              Object.assign(mainPhoto, {
+                label: '撮影地の全景', placeholderLabel: '周辺の景色', height: photoHeight - 48,
+                filterIntensity: 30, borderWidth: 4,
+              });
+              elements.push({
+                ...mainPhoto, id: uid('img'), label: '集合の目印', placeholderLabel: '目印のアップ',
+                x: 1000 - size, y: photoY + photoHeight - size, width: size, height: size,
+                borderWidth: 12, borderColor: edge, frameStyle: 'circle', photoFilter: 'botanical',
+              });
+              elements.push(createThemeOrnament(theme, 934 - size, photoY + photoHeight - 128, 120));
+            } else if (rain) {
+              Object.assign(mainPhoto, {
+                x: 94, width: 892, borderRadius: 150, borderWidth: 5, filterIntensity: 47,
+              });
+              elements.push(createThemeOrnament(theme, 16, photoY + photoHeight - 190, 192));
+            } else if (booth) {
+              const cellHeight = (photoHeight - 22) / 2;
+              Object.assign(mainPhoto, {
+                x: 70, width: 526, borderRadius: 62, borderWidth: 12, borderColor: edge,
+                rotation: -2, label: 'メインの表情', placeholderLabel: 'お気に入りの１枚',
+              });
+              for (let i = 0; i < 2; i++) {
+                const label = i ? '表情３' : '表情２';
+                elements.push({
+                  ...mainPhoto, id: uid('img'), x: 628, y: photoY + i * (cellHeight + 22),
+                  label, placeholderLabel: label, width: 380, height: cellHeight,
+                  rotation: i ? -1 : 3, photoFilter: i ? 'milky-pink' : 'soda-float',
+                });
+              }
+              elements.push(createThemeOrnament(theme, 534, photoY + cellHeight - 60, 148));
+            } else if (ball) {
+              Object.assign(mainPhoto, { x: 80, width: 920, borderWidth: 6, filterIntensity: 42 });
+              elements.push(createThemeOrnament(theme, 440, photoY + photoHeight - 140, 200));
+            } else if (dye) {
+              Object.assign(mainPhoto, {
+                x: 54, width: 814, shadowEnabled: false, borderWidth: 0, filterIntensity: 0,
+                label: '配色を見せる衣装', placeholderLabel: 'コーデの写真',
+              });
+              const swatches = ['#90c8bb', '#373151', '#d4a066'];
+              const swatchHeight = (photoHeight - 150) / 3;
+              swatches.forEach((fillColor, i) => {
+                elements.push({
+                  ...createThemeOrnament(theme, 890, photoY + i * swatchHeight, 136),
+                  shapeKind: 'rect', height: swatchHeight - 8, fillColor, strokeWidth: 0,
+                  label: ['主色', '補助色', '差し色'][i] + '（色を変更）',
+                });
+              });
+              elements.push(createThemeOrnament(theme, 890, photoY + photoHeight - 138, 136));
+            }
+          }
           if (journal && free && mainPhoto.type === 'image') {
             elements.push({
               ...mainPhoto,
@@ -179,7 +237,7 @@ function buildDesignTemplates(): TemplateDefinition[] {
               fontFamily: theme.font,
               fontWeight: theme.id === 'quest-board' || journal ? 700 : 400,
               rotation: digital || theme.id === 'sugar-dream' ? -2 : 0,
-              align: journal ? 'left' : 'center',
+              align: journal || map || dye ? 'left' : rain ? 'right' : 'center',
               color: ink,
               textTexture: theme.texture,
               innerStrokeColor: edge,
@@ -209,9 +267,11 @@ function buildDesignTemplates(): TemplateDefinition[] {
               ...preset.patch,
             });
           }
-          const ornamentX = journal ? 36 : 892;
-          elements.push(createThemeOrnament(theme, ornamentX, photoY + photoHeight - 112, 146));
-          if (free) elements.push(createThemeOrnament(theme, 26, 18, 136));
+          if (!map && !rain && !booth && !ball && !dye) {
+            const ornamentX = journal ? 36 : 892;
+            elements.push(createThemeOrnament(theme, ornamentX, photoY + photoHeight - 112, 146));
+            if (free) elements.push(createThemeOrnament(theme, 26, 18, 136));
+          }
           return {
             id: uid('proj'),
             name: free ? preset.name : `${title} ${mode}`,

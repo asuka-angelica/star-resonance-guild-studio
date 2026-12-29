@@ -59,7 +59,35 @@ export function drawThemeCard(ctx: Context, el: InfoCardElement) {
   ctx.stroke();
   ctx.clip();
   ctx.beginPath();
-  if (theme === 'sugar-dream') {
+  if (theme === 'location-scout') {
+    ctx.setLineDash([8, 6]);
+    ctx.roundRect(10, 10, w - 20, h - 20, 8);
+  } else if (theme === 'rain-glass') {
+    ctx.roundRect(8, 8, w - 16, h - 16, 30);
+    for (let x = 44; x < w - 34; x += 38) {
+      ctx.moveTo(x, h - 14);
+      ctx.lineTo(x - 5, h - 4);
+    }
+  } else if (theme === 'sticker-booth') {
+    ctx.fillStyle = el.accentColor;
+    for (let x = 42; x < w - 30; x += 24) {
+      ctx.fillRect(x, 6, 8, 6);
+      ctx.fillRect(x, h - 12, 8, 6);
+    }
+  } else if (theme === 'velvet-ball') {
+    ctx.rect(8, 8, w - 16, h - 16);
+    for (const x of [14, w - 14]) {
+      for (const y of [14, h - 14]) {
+        ctx.moveTo(x + 8, y);
+        ctx.arc(x, y, 8, 0, 2 * Math.PI);
+      }
+    }
+  } else if (theme === 'dye-sample') {
+    for (let i = 0; i < 3; i++) {
+      ctx.fillStyle = i === 0 ? el.accentColor : i === 1 ? el.textColor : borderColor;
+      ctx.fillRect(i * w / 3, h - 9, w / 3, 9);
+    }
+  } else if (theme === 'sugar-dream') {
     for (let x = 0; x < w; x += 24) {
       ctx.moveTo(x, 0);
       ctx.arc(x + 12, 0, 12, Math.PI, 0, true);
@@ -118,7 +146,43 @@ export function drawThemeOrnament(ctx: Context, el: ShapeElement) {
     path.ellipse(x, y, w, h, angle, 0, Math.PI * 2);
     paint(path);
   };
-  if (el.shapeKind === 'satin-bow') {
+  if (el.shapeKind === 'route-pin') {
+    paint(new Path2D('M50 94 C43 82 16 61 16 37 A34 34 0 1 1 84 37 C84 61 57 82 50 94Z'));
+    ctx.fillStyle = el.strokeColor;
+    oval(50, 37, 18, 18);
+    ctx.fillStyle = el.fillColor;
+    paint(new Path2D('M37 40 H63 V47 H37Z M43 40 V32 L50 26 L57 32 V40Z'));
+  } else if (el.shapeKind === 'rain-parasol') {
+    ctx.translate(50, 50);
+    ctx.rotate(-0.27);
+    paint(new Path2D('M-2 -43 H2 V31 Q2 45 14 34 L18 37 Q-2 56 -2 30Z'));
+    paint(new Path2D('M-45 4 Q-43 -32 0 -37 Q43 -32 45 4 Q32 -5 22 5 Q11 -4 0 6 Q-11 -4 -22 5 Q-32 -5 -45 4Z'));
+    paint(new Path2D('M-22 5 Q-22 -22 0 -37 Q22 -22 22 5 M0 -37 V6'));
+    for (const x of [-37, -21, 32]) oval(x, x === -21 ? 28 : 16, 2, 5);
+  } else if (el.shapeKind === 'smile-sticker') {
+    ctx.translate(50, 50);
+    ctx.rotate(-0.22);
+    oval(0, 0, 46, 46);
+    ctx.fillStyle = '#ffe469';
+    oval(0, 0, 40, 40);
+    ctx.fillStyle = ctx.strokeStyle = el.fillColor;
+    oval(-13, -9, 4, 8);
+    oval(13, -9, 4, 8);
+    paint(new Path2D('M-24 6 Q0 32 24 6 Q0 43 -24 6Z'));
+  } else if (el.shapeKind === 'ball-mask') {
+    paint(new Path2D('M50 42 Q33 18 4 16 L12 52 Q25 88 50 63 Q75 88 88 52 L96 16 Q67 18 50 42Z'));
+    ctx.fillStyle = el.strokeColor;
+    for (const side of [1, -1]) oval(50 + 21 * side, 48, 14, 6, -side * 0.37);
+    paint(new Path2D('M50 28 L57 42 L50 56 L43 42Z'));
+    for (const side of [1, -1]) {
+      for (let i = 0; i < 4; i++) oval(50 + side * (17 + i * 6), 34 - i * 3, 1.4, 1.4);
+    }
+  } else if (el.shapeKind === 'paint-palette') {
+    paint(new Path2D('M72 66 C45 59 76 93 41 91 C-20 82 2 5 52 7 C98 7 111 76 72 66Z'));
+    ctx.fillStyle = el.strokeColor;
+    oval(40, 68, 8, 8);
+    for (const [x, y] of [[20, 48], [33, 29], [55, 22], [76, 40]]) oval(x, y, 7, 7);
+  } else if (el.shapeKind === 'satin-bow') {
     paint(new Path2D('M50 40 L76 90 L61 84 L55 96 L50 56 L39 96 L34 84 L18 90 Z'));
     paint(new Path2D('M50 40 Q-5 -15 6 51 Q9 77 50 45 Q96 78 95 48 Q103 -14 50 40Z'));
     oval(50, 42, 12, 14);
