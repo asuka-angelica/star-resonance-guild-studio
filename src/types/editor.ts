@@ -356,7 +356,12 @@ export type InfoCardTheme =
   | 'quest-board'
   | 'digital-pop'
   | 'midnight-rose'
-  | 'botanical-journey';
+  | 'botanical-journey'
+  | 'frost-lace'
+  | 'time-dial'
+  | 'candle-party'
+  | 'amber-window'
+  | 'impact-panel';
 
 export interface InfoRow {
   label: string;
@@ -452,6 +457,11 @@ export type ShapeKind =
   | 'chrome-star'
   | 'gothic-rose'
   | 'leaf-sprig'
+  | 'ice-flower'
+  | 'sun-clock'
+  | 'party-cake'
+  | 'brass-lamp'
+  | 'speed-flash'
   | 'magazine-barcode'
   | 'magazine-fold';
 

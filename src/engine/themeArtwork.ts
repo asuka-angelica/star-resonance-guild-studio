@@ -59,7 +59,46 @@ export function drawThemeCard(ctx: Context, el: InfoCardElement) {
   ctx.stroke();
   ctx.clip();
   ctx.beginPath();
-  if (theme === 'sugar-dream') {
+  if (theme === 'frost-lace') {
+    ctx.roundRect(9, 9, w - 18, h - 18, 24);
+    for (let x = 54; x < w - 30; x += 42) {
+      for (const y of [9, h - 9]) {
+        ctx.moveTo(x + 4, y);
+        ctx.arc(x, y, 4, 0, Math.PI * 2);
+      }
+    }
+  } else if (theme === 'time-dial') {
+    for (let x = 12; x < w; x += 12) {
+      ctx.moveTo(x, h);
+      ctx.lineTo(x, h - (x % 60 ? 7 : 16));
+    }
+  } else if (theme === 'candle-party') {
+    const count = Math.max(2, Math.floor((w - 64) / 32));
+    const unit = (w - 64) / count;
+    for (let i = 0; i < count; i++) {
+      const x = 32 + i * unit;
+      ctx.fillStyle = i % 2 ? el.accentColor : borderColor;
+      ctx.beginPath();
+      ctx.moveTo(x, 0);
+      ctx.lineTo(x + unit / 2, i % 2 ? 12 : 16);
+      ctx.lineTo(x + unit, 0);
+      ctx.fill();
+    }
+    ctx.beginPath();
+  } else if (theme === 'amber-window') {
+    ctx.roundRect(10, 10, w - 20, h - 20, 8);
+    for (const x of [12, w - 12]) {
+      for (const y of [12, h - 12]) {
+        ctx.moveTo(x + 5, y);
+        ctx.arc(x, y, 5, 0, Math.PI * 2);
+      }
+    }
+  } else if (theme === 'impact-panel') {
+    ctx.lineWidth = 8;
+    ctx.rect(4, 4, w - 8, h - 8);
+    ctx.fillStyle = el.accentColor;
+    ctx.fillRect(0, 0, w * 0.35, 13);
+  } else if (theme === 'sugar-dream') {
     for (let x = 0; x < w; x += 24) {
       ctx.moveTo(x, 0);
       ctx.arc(x + 12, 0, 12, Math.PI, 0, true);
@@ -118,7 +157,49 @@ export function drawThemeOrnament(ctx: Context, el: ShapeElement) {
     path.ellipse(x, y, w, h, angle, 0, Math.PI * 2);
     paint(path);
   };
-  if (el.shapeKind === 'satin-bow') {
+  if (el.shapeKind === 'ice-flower') {
+    ctx.translate(50, 50);
+    for (let i = 0; i < 6; i++) {
+      paint(new Path2D('M-3 0 L-3 -24 L-13 -34 L-10 -37 L-3 -31 L0 -48 L3 -31 L10 -37 L13 -34 L3 -24 L3 0Z'));
+      ctx.rotate(Math.PI / 3);
+    }
+    paint(new Path2D('M0 -13 L11 -6 V6 L0 13 L-11 6 V-6Z'));
+  } else if (el.shapeKind === 'sun-clock') {
+    oval(50, 50, 46, 46);
+    ctx.fillStyle = el.strokeColor;
+    oval(50, 50, 40, 40);
+    ctx.fillStyle = el.fillColor;
+    ctx.translate(50, 50);
+    ctx.strokeStyle = el.fillColor;
+    for (let i = 0; i < 12; i++) {
+      paint(new Path2D('M0 -35 V-29'));
+      ctx.rotate(Math.PI / 6);
+    }
+    paint(new Path2D('M-16 -13 L0 -2 L22 -21 L2 2 L-2 2Z'));
+    oval(0, 0, 3, 3);
+  } else if (el.shapeKind === 'party-cake') {
+    oval(50, 82, 45, 8);
+    paint(new Path2D('M14 43 H86 V80 H14Z'));
+    ctx.fillStyle = el.strokeColor;
+    paint(new Path2D('M14 45 Q14 28 50 32 Q86 28 86 45 V56 Q78 67 68 55 Q56 76 44 55 Q32 67 24 55 Q17 65 14 56Z'));
+    ctx.fillStyle = el.fillColor;
+    paint(new Path2D('M46 22 H54 V43 H46Z M50 4 Q66 24 50 22 Q38 20 50 4Z'));
+    for (const x of [28, 72]) oval(x, 35, 7, 8);
+  } else if (el.shapeKind === 'brass-lamp') {
+    oval(50, 16, 12, 12);
+    paint(new Path2D('M18 35 L42 19 H58 L82 35 L73 41 V81 L82 91 H18 L27 81 V41Z'));
+    ctx.fillStyle = el.strokeColor;
+    paint(new Path2D('M33 41 H67 V79 H33Z'));
+    ctx.fillStyle = el.fillColor;
+    paint(new Path2D('M49 47 C44 60 32 71 50 77 C66 75 58 59 49 47Z'));
+  } else if (el.shapeKind === 'speed-flash') {
+    ctx.translate(50, 50);
+    for (let i = 0; i < 48; i++) {
+      const end = i % 3 === 0 ? -31 : i % 2 === 0 ? -38 : -44;
+      paint(new Path2D('M-1 -50 L0 ' + end + ' L1 -50Z'));
+      ctx.rotate(Math.PI / 24);
+    }
+  } else if (el.shapeKind === 'satin-bow') {
     paint(new Path2D('M50 40 L76 90 L61 84 L55 96 L50 56 L39 96 L34 84 L18 90 Z'));
     paint(new Path2D('M50 40 Q-5 -15 6 51 Q9 77 50 45 Q96 78 95 48 Q103 -14 50 40Z'));
     oval(50, 42, 12, 14);

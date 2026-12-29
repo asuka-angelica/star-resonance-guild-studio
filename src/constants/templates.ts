@@ -150,6 +150,51 @@ function buildDesignTemplates(): TemplateDefinition[] {
           });
           // 旅の記録の自由加工は、2枚目を小さな記念写真として重ねる
           const mainPhoto = elements[0];
+          const frost = theme.id === 'frost-lace';
+          const clock = theme.id === 'time-dial';
+          const party = theme.id === 'candle-party';
+          const lamp = theme.id === 'amber-window';
+          const comic = theme.id === 'impact-panel';
+          if (mainPhoto.type === 'image') {
+            if (frost) {
+              Object.assign(mainPhoto, { borderRadius: 140, borderWidth: 5, borderColor: edge, filterIntensity: 42 });
+            } else if (clock) {
+              const half = (photoHeight - 12) / 2;
+              Object.assign(mainPhoto, {
+                height: half, label: '一つ目の時間帯', placeholderLabel: '朝の風景',
+                borderWidth: 0, shadowEnabled: false, filterIntensity: 25,
+              });
+              elements.push({
+                ...mainPhoto, id: uid('img'), label: '二つ目の時間帯', placeholderLabel: '夕方の風景',
+                y: photoY + half + 12, photoFilter: 'honey-tea', filterIntensity: 38,
+              });
+            } else if (party) {
+              const diameter = free ? 380 : event ? 328 : 258;
+              Object.assign(mainPhoto, {
+                label: 'お祝いの集合写真', height: photoHeight - diameter / 2,
+                borderRadius: 60, borderColor: edge, filterIntensity: 44,
+              });
+              elements.push({
+                ...mainPhoto, id: uid('img'), label: '主役の写真', placeholderLabel: '主役のアップ',
+                x: 82, y: photoY + photoHeight - diameter, width: diameter, height: diameter,
+                frameStyle: 'circle', borderWidth: 12, photoFilter: 'marshmallow',
+              });
+            } else if (lamp) {
+              Object.assign(mainPhoto, {
+                x: 92, width: width - 184, borderRadius: 20, borderWidth: 6, filterIntensity: 50,
+              });
+            } else if (comic) {
+              const strip = Math.round(photoHeight * 0.28);
+              Object.assign(mainPhoto, {
+                label: '決めゴマ', y: photoY + strip + 16, height: photoHeight - strip - 16,
+                borderWidth: 10, shadowEnabled: false, filterIntensity: 44,
+              });
+              elements.push({
+                ...mainPhoto, id: uid('img'), label: '前のコマ', placeholderLabel: '目元や武器のアップ',
+                y: photoY, height: strip, photoFilter: 'silver', filterIntensity: 100,
+              });
+            }
+          }
           if (journal && free && mainPhoto.type === 'image') {
             elements.push({
               ...mainPhoto,
@@ -179,7 +224,7 @@ function buildDesignTemplates(): TemplateDefinition[] {
               fontFamily: theme.font,
               fontWeight: theme.id === 'quest-board' || journal ? 700 : 400,
               rotation: digital || theme.id === 'sugar-dream' ? -2 : 0,
-              align: journal ? 'left' : 'center',
+              align: journal || comic ? 'left' : party ? 'right' : 'center',
               color: ink,
               textTexture: theme.texture,
               innerStrokeColor: edge,
@@ -209,9 +254,21 @@ function buildDesignTemplates(): TemplateDefinition[] {
               ...preset.patch,
             });
           }
-          const ornamentX = journal ? 36 : 892;
-          elements.push(createThemeOrnament(theme, ornamentX, photoY + photoHeight - 112, 146));
-          if (free) elements.push(createThemeOrnament(theme, 26, 18, 136));
+          if (clock) {
+            elements.push(createThemeOrnament(theme, 818, photoY + photoHeight / 2 - 64, 128));
+          } else if (comic) {
+            const top = photoY + Math.round(photoHeight * 0.28) + 16;
+            const rays = createThemeOrnament(theme, 60, top + 6, width - 120);
+            elements.push({ ...rays, height: photoY + photoHeight - top - 12, strokeWidth: 0, fillOpacity: 0.76 });
+          } else if (lamp) {
+            for (const x of [26, width - 158]) elements.push(createThemeOrnament(theme, x, photoY + 18, 132));
+          } else if (party) {
+            elements.push(createThemeOrnament(theme, 830, photoY + photoHeight - 166, 156));
+          } else {
+            const ornamentX = journal ? 36 : 892;
+            elements.push(createThemeOrnament(theme, ornamentX, photoY + photoHeight - 112, 146));
+            if (free || frost) elements.push(createThemeOrnament(theme, 26, frost ? photoY - 18 : 18, 136));
+          }
           return {
             id: uid('proj'),
             name: free ? preset.name : `${title} ${mode}`,

@@ -544,7 +544,7 @@ export const HomeView: React.FC<HomeViewProps> = ({ onOpenProject }) => {
                 </div>
                 <h3 className="text-lg font-extrabold text-slate-900">メンバー募集カード</h3>
                 <p className="mt-1.5 text-sm leading-relaxed text-slate-600">
-                  透過ガラス・かわいい・ポップ・和風・雑誌風など14種の要項デザインでギルドIDや活動内容を整理！
+                  透過ガラス・かわいい・ポップ・和風・雑誌風など{INFO_CARD_THEME_PRESETS.length}種の要項デザインでギルドIDや活動内容を整理！
                 </p>
               </div>
               <span className="mt-4 inline-flex items-center text-sm font-bold text-indigo-600 group-hover:translate-x-1 transition">
@@ -797,7 +797,7 @@ export const HomeView: React.FC<HomeViewProps> = ({ onOpenProject }) => {
                   { id: 'ss-event', label: 'SS集会・撮影会' },
                   { id: 'scene', label: 'シーン別・交流' },
                   { id: 'magazine', label: '📖 雑誌風' },
-                  { id: 'collection', label: 'テーマ別（5種）' },
+                  { id: 'collection', label: `テーマ別（${DESIGN_THEMES.length}種）` },
                   { id: 'new-year', label: '🎍 年賀状' },
                   { id: 'free', label: '自由加工・白紙' },
                 ] as const
@@ -883,7 +883,7 @@ export const HomeView: React.FC<HomeViewProps> = ({ onOpenProject }) => {
                     : 'bg-white text-slate-700 hover:bg-indigo-100'
                 }`}
               >
-                全5テーマ (15)
+                全{DESIGN_THEMES.length}テーマ ({DESIGN_THEMES.length * 3})
               </button>
               {DESIGN_THEMES.map((theme) => {
                 const preset = INFO_CARD_THEME_PRESETS.find((p) => p.id === theme.id);
@@ -998,13 +998,13 @@ export const HomeView: React.FC<HomeViewProps> = ({ onOpenProject }) => {
                 </div>
               )}
 
-              {/* 世界観テーマ別（5種）：テーマごとに「ギルド募集(4:5) / SS集会(9:16) / 自由加工(1:1)」の3枚1行でスッキリ整理 */}
+              {/* 世界観テーマ別：テーマごとに「ギルド募集(4:5) / SS集会(9:16) / 自由加工(1:1)」の3枚1行でスッキリ整理 */}
               <div className="space-y-5">
                 {filter === 'all' && (
                   <div className="flex flex-wrap items-center justify-between gap-2 border-t border-slate-200 pt-5">
                     <div>
                       <h3 className="text-base font-extrabold text-indigo-950">
-                        🎨 世界観テーマ別コレクション（全15種：5テーマ×3サイズ）
+                        🎨 世界観テーマ別コレクション（全{DESIGN_THEMES.length * 3}種：{DESIGN_THEMES.length}テーマ×3サイズ）
                       </h3>
                       <p className="text-xs text-slate-500">
                         テーマごとに「ギルド募集（4:5）」「SS集会（9:16）」「自由加工（1:1）」の3種類をそろえています。
