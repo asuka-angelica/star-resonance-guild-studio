@@ -1012,16 +1012,16 @@ export const HomeView: React.FC<HomeViewProps> = ({ onOpenProject }) => {
                 </div>
               )}
 
-              {/* すべてタブ時：3. ファッション雑誌風（全10種：表紙9種＋見開き1種） */}
+              {/* すべてタブ時：3. ファッション雑誌風 */}
               {filter === 'all' && magazineFilteredTemplates.length > 0 && (
                 <div className="space-y-3 border-t border-slate-200 pt-5">
                   <div className="flex flex-wrap items-center justify-between gap-2">
                     <div>
                       <h3 className="text-base font-extrabold text-rose-950">
-                        📖 ファッション雑誌風（全{magazineFilteredTemplates.length}種：表紙9種＋見開き1種）
+                        📖 ファッション雑誌風（全{magazineFilteredTemplates.length}種：表紙{magazineFilteredTemplates.length - 1}種＋見開き1種）
                       </h3>
                       <p className="text-xs text-slate-500">
-                        モード・ガーリー・ストリート・白枠トラッド・花のモード・ペアコーデ・夜のジュエル表紙と、本の綴じ目影付き2ページ見開きコーデ特集。
+                        甘辛Y2Kストリート『CRUSH』・原宿ZINEスクラップ・クールアーバン『NEO VIBE』（各3枚入り）やモード・ガーリー表紙、本の綴じ目影付き見開きコーデ特集。
                       </p>
                     </div>
                     <button

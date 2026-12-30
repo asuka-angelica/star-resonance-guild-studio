@@ -137,7 +137,9 @@ export type EffectOverlayType =
   | 'sunbeams'
   | 'prism-leak'
   | 'heart-bokeh'
-  | 'rain-drops';
+  | 'rain-drops'
+  | 'light-leak'
+  | 'lens-flare';
 
 export type WatermarkStyle = 'none' | 'diagonal-grid' | 'bottom-bar';
 
@@ -225,7 +227,9 @@ export interface TextElement extends BaseElement {
   fontSize: number;
   fontWeight: number;
   writingMode: 'horizontal' | 'vertical';
-  fillMode: 'solid' | 'gradient';
+  fillMode: 'solid' | 'gradient' | 'hollow';
+  /** 斜体（イタリック風シアー傾き） */
+  italic?: boolean;
   color: string;
   gradientFrom: string;
   /** 3色光沢グラデーション用の中間色（任意） */
@@ -278,7 +282,9 @@ export type ImageFrameStyle =
   | 'torn-paper'
   | 'pixel-window'
   | 'cathedral'
-  | 'leaf-window';
+  | 'leaf-window'
+  | 'taped-photo'
+  | 'cinema-bars';
 
 export type PhotoFilterPreset =
   | 'none'
@@ -444,7 +450,8 @@ export type BadgeShape =
   | 'star'
   | 'shield'
   | 'heart'
-  | 'speech';
+  | 'speech'
+  | 'starburst';
 
 export interface BadgeElement extends BaseElement {
   type: 'badge';
@@ -553,7 +560,28 @@ export type ShapeKind =
   | 'sakura-wagashi'
   | 'cyber-prism'
   | 'arcana-star'
-  | 'aqua-jelly';
+  | 'aqua-jelly'
+  | 'checker-tape'
+  | 'hazard-tape'
+  | 'ripped-tape'
+  | 'starburst-seal'
+  | 'halftone-dots'
+  | 'chrome-heart'
+  | 'safety-pin'
+  | 'doodle-arrow'
+  | 'paint-splatter'
+  | 'viewfinder-frame'
+  | 'guild-crest'
+  | 'guild-magic-circle'
+  | 'guild-sword-emblem'
+  | 'guild-shield-emblem'
+  | 'guild-staff-emblem'
+  | 'guild-ribbon-header'
+  | 'guild-gold-frame'
+  | 'guild-neon-frame'
+  | 'guild-vc-badge'
+  | 'guild-divider-wings'
+  | 'cinema-bars-overlay';
 
 export interface ShapeElement extends BaseElement {
   type: 'shape';

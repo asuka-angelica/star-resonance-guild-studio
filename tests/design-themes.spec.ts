@@ -10,7 +10,7 @@ import { DEFAULT_GUILD_INFO, DEFAULT_SS_EVENT_INFO } from '../src/types/editor';
 test('世界観テーマ別の全55テーマ（165テンプレート）に素材や固定の活動条件を含めない', () => {
   expect(new Set(TEMPLATES.map((t) => t.id)).size).toBe(TEMPLATES.length);
   expect(TEMPLATES.at(-1)?.id).toBe('blank-free');
-  expect(new Set(FONT_OPTIONS.map((f) => f.family)).size).toBe(39);
+  expect(new Set(FONT_OPTIONS.map((f) => f.family)).size).toBe(41);
   expect(new Set(PHOTO_FILTER_OPTIONS.map((f) => f.id)).size).toBe(28);
   expect(DESIGN_THEMES).toHaveLength(55);
   expect(new Set(DESIGN_THEMES.map((t) => t.id)).size).toBe(55);

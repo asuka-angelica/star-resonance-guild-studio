@@ -25,6 +25,7 @@ export const BADGE_SHAPE_OPTIONS: { id: BadgeShape; label: string; squareDefault
   { id: 'shield', label: 'ギルド盾', squareDefault: true },
   { id: 'heart', label: 'ハート', squareDefault: true },
   { id: 'speech', label: 'ふきだし' },
+  { id: 'starburst', label: 'ギザギザ爆弾', squareDefault: true },
 ];
 
 type SizePreset = 'wide' | 'square' | 'large';

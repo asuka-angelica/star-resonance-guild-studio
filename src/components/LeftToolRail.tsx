@@ -1049,6 +1049,272 @@ export const LeftToolRail: React.FC<LeftToolRailProps> = ({
                   </div>
                 </div>
 
+                <div className="space-y-2 rounded-xl border border-amber-200/90 bg-amber-50/50 p-2.5">
+                  <p className="text-xs font-extrabold text-amber-950">
+                    🛡 ギルメン募集テーマパーツ（10種）
+                  </p>
+                  <div className="grid grid-cols-2 gap-1.5">
+                    {(
+                      [
+                        {
+                          label: '🛡 ギルド紋章',
+                          shapeKind: 'guild-crest',
+                          w: 170,
+                          h: 170,
+                          fill: '#2563eb',
+                          stroke: '#fde68a',
+                          sw: 3,
+                        },
+                        {
+                          label: '🔮 魔法陣サークル',
+                          shapeKind: 'guild-magic-circle',
+                          w: 380,
+                          h: 380,
+                          fill: '#38bdf8',
+                          stroke: '#7dd3fc',
+                          sw: 2.5,
+                          opacity: 0.45,
+                        },
+                        {
+                          label: '⚔ アタッカー剣',
+                          shapeKind: 'guild-sword-emblem',
+                          w: 128,
+                          h: 128,
+                          fill: '#f43f5e',
+                          stroke: '#fde68a',
+                          sw: 3,
+                        },
+                        {
+                          label: '🛡 タンク守護盾',
+                          shapeKind: 'guild-shield-emblem',
+                          w: 128,
+                          h: 128,
+                          fill: '#3b82f6',
+                          stroke: '#fde68a',
+                          sw: 3,
+                        },
+                        {
+                          label: '🪄 ヒーラー杖',
+                          shapeKind: 'guild-staff-emblem',
+                          w: 128,
+                          h: 128,
+                          fill: '#10b981',
+                          stroke: '#fde68a',
+                          sw: 3,
+                        },
+                        {
+                          label: '🎀 見出しリボン帯',
+                          shapeKind: 'guild-ribbon-header',
+                          w: Math.round(project.width * 0.62),
+                          h: 92,
+                          fill: '#1e3a8a',
+                          stroke: '#fde68a',
+                          sw: 3,
+                        },
+                        {
+                          label: '🖼 ファンタジー金枠',
+                          shapeKind: 'guild-gold-frame',
+                          w: project.width - 48,
+                          h: project.height - 48,
+                          fill: '#1e293b',
+                          stroke: '#f5d07a',
+                          sw: 3,
+                        },
+                        {
+                          label: '💠 サイバー角欠枠',
+                          shapeKind: 'guild-neon-frame',
+                          w: project.width - 52,
+                          h: project.height - 52,
+                          fill: '#38bdf8',
+                          stroke: '#38bdf8',
+                          sw: 3.5,
+                        },
+                        {
+                          label: '🎧 VCアイコン飾り',
+                          shapeKind: 'guild-vc-badge',
+                          w: 116,
+                          h: 116,
+                          fill: '#4f46e5',
+                          stroke: '#a5f3fc',
+                          sw: 3,
+                        },
+                        {
+                          label: '🪽 翼の区切り線',
+                          shapeKind: 'guild-divider-wings',
+                          w: Math.round(project.width * 0.64),
+                          h: 44,
+                          fill: '#7dd3fc',
+                          stroke: '#fde68a',
+                          sw: 2.5,
+                        },
+                      ] as const
+                    ).map((item) => (
+                      <button
+                        key={item.shapeKind}
+                        type="button"
+                        onClick={() =>
+                          addElement({
+                            id: `shp_${Math.random().toString(36).slice(2, 9)}`,
+                            type: 'shape',
+                            label: item.label.replace(/^[^\s]+\s/, ''),
+                            x: Math.max(0, Math.round((project.width - item.w) / 2)),
+                            y: Math.max(0, Math.round((project.height - item.h) / 2)),
+                            width: item.w,
+                            height: item.h,
+                            rotation: 0,
+                            opacity: 'opacity' in item ? item.opacity : 1,
+                            visible: true,
+                            locked: false,
+                            shapeKind: item.shapeKind,
+                            fillColor: item.fill,
+                            fillOpacity: 1,
+                            strokeColor: item.stroke,
+                            strokeWidth: item.sw,
+                            borderRadius: 0,
+                          })
+                        }
+                        className="truncate rounded-lg border border-amber-200/80 bg-white px-2 py-2 text-left text-[11px] font-bold text-slate-800 shadow-2xs transition hover:border-amber-400 hover:bg-amber-50/50"
+                      >
+                        {item.label}
+                      </button>
+                    ))}
+                  </div>
+                </div>
+
+                <div className="space-y-2 rounded-xl border border-pink-200/90 bg-pink-50/50 p-2.5">
+                  <p className="text-xs font-extrabold text-pink-900">
+                    ⚡ ストリート雑誌パーツ（10種）
+                  </p>
+                  <div className="grid grid-cols-2 gap-1.5">
+                    {(
+                      [
+                        {
+                          label: '🏁 チェッカー帯',
+                          shapeKind: 'checker-tape',
+                          w: project.width,
+                          h: 28,
+                          fill: '#ff4da6',
+                          stroke: '#0c0a14',
+                          sw: 2,
+                        },
+                        {
+                          label: '🚧 斜線ストライプ',
+                          shapeKind: 'hazard-tape',
+                          w: project.width,
+                          h: 32,
+                          fill: '#38bdf8',
+                          stroke: '#090d1a',
+                          sw: 2,
+                        },
+                        {
+                          label: '📄 ちぎり紙帯',
+                          shapeKind: 'ripped-tape',
+                          w: Math.round(project.width * 0.92),
+                          h: 136,
+                          fill: '#fff4f8',
+                          stroke: '#db2777',
+                          sw: 0,
+                        },
+                        {
+                          label: '💥 ギザギザ爆弾',
+                          shapeKind: 'starburst-seal',
+                          w: 184,
+                          h: 184,
+                          fill: '#ff4da6',
+                          stroke: '#ffffff',
+                          sw: 4,
+                        },
+                        {
+                          label: '⚫ ハーフトーン網点',
+                          shapeKind: 'halftone-dots',
+                          w: project.width,
+                          h: Math.round(project.height * 0.3),
+                          fill: '#ff4da6',
+                          stroke: '#ff4da6',
+                          sw: 0,
+                          opacity: 0.36,
+                        },
+                        {
+                          label: '💖 メタリックハート',
+                          shapeKind: 'chrome-heart',
+                          w: 120,
+                          h: 120,
+                          fill: '#f9a8d4',
+                          stroke: '#0c0a14',
+                          sw: 4,
+                        },
+                        {
+                          label: '🧷 安全ピン',
+                          shapeKind: 'safety-pin',
+                          w: 84,
+                          h: 112,
+                          fill: '#f9a8d4',
+                          stroke: '#0c0a14',
+                          sw: 3,
+                        },
+                        {
+                          label: '↪ 手描き矢印',
+                          shapeKind: 'doodle-arrow',
+                          w: 168,
+                          h: 96,
+                          fill: '#f9a8d4',
+                          stroke: '#ff4da6',
+                          sw: 5,
+                        },
+                        {
+                          label: '🎨 ペイント飛沫',
+                          shapeKind: 'paint-splatter',
+                          w: 180,
+                          h: 180,
+                          fill: '#ff4da6',
+                          stroke: '#ff4da6',
+                          sw: 0,
+                          opacity: 0.45,
+                        },
+                        {
+                          label: '📷 ファインダー枠',
+                          shapeKind: 'viewfinder-frame',
+                          w: project.width - 52,
+                          h: project.height - 52,
+                          fill: '#ff4da6',
+                          stroke: '#7dd3fc',
+                          sw: 4,
+                        },
+                      ] as const
+                    ).map((item) => (
+                      <button
+                        key={item.shapeKind}
+                        type="button"
+                        onClick={() =>
+                          addElement({
+                            id: `shp_${Math.random().toString(36).slice(2, 9)}`,
+                            type: 'shape',
+                            label: item.label.replace(/^[^\s]+\s/, ''),
+                            x: Math.max(0, Math.round((project.width - item.w) / 2)),
+                            y: Math.max(0, Math.round((project.height - item.h) / 2)),
+                            width: item.w,
+                            height: item.h,
+                            rotation: 0,
+                            opacity: 'opacity' in item ? item.opacity : 1,
+                            visible: true,
+                            locked: false,
+                            shapeKind: item.shapeKind,
+                            fillColor: item.fill,
+                            fillOpacity: 1,
+                            strokeColor: item.stroke,
+                            strokeWidth: item.sw,
+                            borderRadius: 0,
+                            fadeDirection: 'bottom',
+                          })
+                        }
+                        className="truncate rounded-lg border border-pink-200/80 bg-white px-2 py-2 text-left text-[11px] font-bold text-slate-800 shadow-2xs transition hover:border-pink-400 hover:bg-pink-50/40"
+                      >
+                        {item.label}
+                      </button>
+                    ))}
+                  </div>
+                </div>
+
                 <p className="text-xs font-extrabold text-slate-700">装飾パーツ・枠線</p>
               <div className="grid grid-cols-2 gap-2">
                 <button
@@ -1265,6 +1531,32 @@ export const LeftToolRail: React.FC<LeftToolRailProps> = ({
                     addElement({
                       id: `shp_${Math.random().toString(36).slice(2, 9)}`,
                       type: 'shape',
+                      label: '映画シネスコ黒帯',
+                      x: 0,
+                      y: 0,
+                      width: project.width,
+                      height: project.height,
+                      rotation: 0,
+                      opacity: 1,
+                      visible: true,
+                      locked: false,
+                      shapeKind: 'cinema-bars-overlay',
+                      fillColor: '#05070d',
+                      fillOpacity: 1,
+                      strokeColor: '#05070d',
+                      strokeWidth: 0,
+                      borderRadius: 0,
+                    })
+                  }
+                  className="rounded-lg border border-slate-300 bg-white px-2.5 py-2 text-xs font-bold text-slate-700 hover:bg-slate-50"
+                >
+                  🎬 映画シネスコ黒帯
+                </button>
+                <button
+                  onClick={() =>
+                    addElement({
+                      id: `shp_${Math.random().toString(36).slice(2, 9)}`,
+                      type: 'shape',
                       label: '名前・ID隠しモザイク',
                       x: Math.round(project.width * 0.35),
                       y: Math.round(project.height * 0.45),
@@ -1466,6 +1758,8 @@ export const LeftToolRail: React.FC<LeftToolRailProps> = ({
                         { id: 'bokeh-glow', label: '💫 幻想オーロラ玉ボケ' },
                         { id: 'sunbeams', label: '☀ 木漏れ日・光の筋' },
                         { id: 'prism-leak', label: '🌈 光漏れ・プリズム' },
+                        { id: 'light-leak', label: '🎞 レトロフィルム光漏れ' },
+                        { id: 'lens-flare', label: '✴ 逆光レンズフレア' },
                         { id: 'heart-bokeh', label: '💕 ハート玉ボケ' },
                       ] as { id: EffectOverlayType; label: string }[]
                     ).map((ef) => (

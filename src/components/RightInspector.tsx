@@ -248,10 +248,18 @@ const TextInspector: React.FC<{
             >
               グラデ
             </button>
+            <button
+              onClick={() => onChange({ fillMode: 'hollow' }, true)}
+              className={`rounded-md px-2 py-0.5 ${
+                el.fillMode === 'hollow' ? 'bg-white text-pink-600 shadow-xs' : 'text-slate-600'
+              }`}
+            >
+              中抜き
+            </button>
           </div>
         </div>
 
-        {el.fillMode === 'solid' ? (
+        {el.fillMode !== 'gradient' ? (
           <input
             type="color"
             value={el.color}
@@ -299,6 +307,14 @@ const TextInspector: React.FC<{
             type="checkbox"
             checked={Boolean(el.sparkleAccent)}
             onChange={(e) => onChange({ sparkleAccent: e.target.checked }, true)}
+          />
+        </label>
+        <label className="flex items-center justify-between text-[11px] font-extrabold text-slate-700">
+          <span>⚡ 斜体にする（ストリート雑誌風スピード傾き）</span>
+          <input
+            type="checkbox"
+            checked={Boolean(el.italic)}
+            onChange={(e) => onChange({ italic: e.target.checked }, true)}
           />
         </label>
       </div>
@@ -950,9 +966,9 @@ const ImageInspector: React.FC<{
         )}
       </div>
 
-      {/* 写真のフレーム・切り抜き（13種コンパクトグリッド） */}
+      {/* 写真のフレーム・切り抜き（15種コンパクトグリッド） */}
       <div className="space-y-2 border-t border-slate-200 pt-3">
-        <p className="text-xs font-extrabold text-slate-800">写真のフレーム・切り抜き形（13種）</p>
+        <p className="text-xs font-extrabold text-slate-800">写真のフレーム・切り抜き形（15種）</p>
         <div className="grid grid-cols-3 gap-1">
           {(
             [
@@ -960,6 +976,8 @@ const ImageInspector: React.FC<{
               { id: 'rounded', label: '角丸' },
               { id: 'rpg', label: 'RPG枠' },
               { id: 'polaroid', label: 'ポラロイド' },
+              { id: 'taped-photo', label: 'マステ留め' },
+              { id: 'cinema-bars', label: '映画黒帯' },
               { id: 'diagonal', label: '斜め' },
               { id: 'circle', label: '丸型' },
               { id: 'arch', label: 'アーチ窓' },
@@ -986,7 +1004,7 @@ const ImageInspector: React.FC<{
           ))}
         </div>
 
-        {el.frameStyle === 'polaroid' && (
+        {(el.frameStyle === 'polaroid' || el.frameStyle === 'taped-photo') && (
           <label className="block pt-1">
             <span className="mb-1 block text-xs font-bold text-slate-700">
               ポラロイド下のメモ文字
@@ -1533,7 +1551,7 @@ const BadgeInspector: React.FC<{
         />
       </label>
       <div>
-        <span className="mb-1 block text-xs font-bold text-slate-700">図形の形（9種類）</span>
+        <span className="mb-1 block text-xs font-bold text-slate-700">図形の形（10種類）</span>
         <div className="grid grid-cols-3 gap-1.5">
           {BADGE_SHAPE_OPTIONS.map((s) => (
             <button

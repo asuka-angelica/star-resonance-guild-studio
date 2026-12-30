@@ -19,6 +19,8 @@ import {
 } from '../types/editor';
 import { drawRoundedRectPath, drawTextElement, hexToRgba } from './textLayout';
 import { drawSeasonalShape } from './seasonalShapes';
+import { drawStreetPart } from './streetParts';
+import { drawGuildPart } from './guildParts';
 
 export type LoadedImageMap = Record<string, HTMLImageElement>;
 
@@ -46,8 +48,10 @@ function drawCoverImage(
     drawW = w * zoom;
     drawH = drawW / imgRatio;
   }
-  const dx = x + (w - drawW) / 2 + offsetX * (w * 0.45);
-  const dy = y + (h - drawH) / 2 + offsetY * (h * 0.45);
+  const rawDx = x + (w - drawW) / 2 + offsetX * (w * 0.45);
+  const rawDy = y + (h - drawH) / 2 + offsetY * (h * 0.45);
+  const dx = drawW >= w ? Math.max(x + w - drawW, Math.min(x, rawDx)) : rawDx;
+  const dy = drawH >= h ? Math.max(y + h - drawH, Math.min(y, rawDy)) : rawDy;
   ctx.drawImage(img, dx, dy, drawW, drawH);
 }
 
@@ -186,6 +190,81 @@ function drawImageElement(
       ctx.textBaseline = 'middle';
       ctx.fillText(el.caption, width / 2, height - bottomPad / 2, width - pad * 2);
     }
+    ctx.restore();
+    return;
+  }
+
+  // マステ留めZINE写真フレーム（白台紙＋上部中央に斜めストライプマステ付き）
+  if (el.frameStyle === 'taped-photo') {
+    const pad = Math.max(12, Math.round(Math.min(width, height) * 0.036));
+    const bottomPad = Math.max(38, Math.round(height * 0.095));
+    drawRoundedRectPath(ctx, 0, 0, width, height, 4);
+    ctx.fillStyle = '#fff9fb';
+    ctx.fill();
+    ctx.shadowColor = 'transparent';
+    ctx.shadowBlur = 0;
+
+    const photoX = pad;
+    const photoY = pad;
+    const photoW = Math.max(20, width - pad * 2);
+    const photoH = Math.max(20, height - pad - bottomPad);
+
+    ctx.save();
+    ctx.beginPath();
+    ctx.rect(photoX, photoY, photoW, photoH);
+    ctx.clip();
+    drawImageOrPlaceholder(ctx, img, el, photoX, photoY, photoW, photoH, isExport);
+    ctx.restore();
+
+    if (el.caption) {
+      ctx.fillStyle = '#1f121b';
+      ctx.font = `700 ${Math.round(Math.min(28, bottomPad * 0.56))}px "Caveat", "Zen Kaku Gothic New", sans-serif`;
+      ctx.textAlign = 'left';
+      ctx.textBaseline = 'middle';
+      ctx.fillText(el.caption, pad + 4, height - bottomPad / 2, width - pad * 2 - 8);
+    }
+
+    // 上部中央に半透明ストライプマステを斜めに貼る
+    const tapeW = Math.max(92, Math.min(180, width * 0.36));
+    const tapeH = Math.max(26, Math.min(36, height * 0.065));
+    const tapeAccent = el.borderColor && el.borderColor !== '#ffffff' ? el.borderColor : '#f472b6';
+    ctx.save();
+    ctx.translate(width * 0.5, pad * 0.35);
+    ctx.rotate(-0.11);
+    ctx.globalAlpha = 0.88;
+    ctx.beginPath();
+    ctx.rect(-tapeW / 2, -tapeH / 2, tapeW, tapeH);
+    ctx.clip();
+    ctx.fillStyle = '#fbcfe8';
+    ctx.fillRect(-tapeW / 2, -tapeH / 2, tapeW, tapeH);
+    ctx.fillStyle = tapeAccent;
+    for (let sx = -tapeW; sx < tapeW; sx += 20) {
+      ctx.beginPath();
+      ctx.moveTo(sx, tapeH);
+      ctx.lineTo(sx + 10, tapeH);
+      ctx.lineTo(sx + 10 + tapeH, -tapeH);
+      ctx.lineTo(sx + tapeH, -tapeH);
+      ctx.closePath();
+      ctx.fill();
+    }
+    ctx.restore();
+
+    ctx.restore();
+    return;
+  }
+
+  // 映画風シネスコ黒帯フレーム（上下12.5%レターボックス）
+  if (el.frameStyle === 'cinema-bars') {
+    const barH = Math.max(18, Math.round(height * 0.125));
+    ctx.save();
+    ctx.beginPath();
+    ctx.rect(0, 0, width, height);
+    ctx.clip();
+    drawImageOrPlaceholder(ctx, img, el, 0, 0, width, height, isExport);
+    ctx.fillStyle = '#05070d';
+    ctx.fillRect(0, 0, width, barH);
+    ctx.fillRect(0, height - barH, width, barH);
+    ctx.restore();
     ctx.restore();
     return;
   }
@@ -1461,6 +1540,23 @@ export function drawBadgeElement(ctx: CanvasRenderingContext2D, el: BadgeElement
     ctx.closePath();
     textCenterY = bodyH / 2 + 1;
     textMaxW = Math.max(40, width - 32);
+  } else if (el.shape === 'starburst') {
+    const cx = width / 2;
+    const cy = height / 2;
+    const spikes = 20;
+    const outerR = Math.min(width, height) * 0.49;
+    const innerR = outerR * 0.78;
+    ctx.beginPath();
+    for (let i = 0; i < spikes * 2; i++) {
+      const a = (i * Math.PI) / spikes - Math.PI / 2;
+      const r = i % 2 === 0 ? outerR : innerR;
+      const px = cx + Math.cos(a) * r;
+      const py = cy + Math.sin(a) * r;
+      if (i === 0) ctx.moveTo(px, py);
+      else ctx.lineTo(px, py);
+    }
+    ctx.closePath();
+    textMaxW = Math.max(40, outerR * 1.38);
   } else {
     drawRoundedRectPath(ctx, 0, 0, width, height, height / 2);
   }
@@ -1537,6 +1633,10 @@ function drawShapeElement(ctx: CanvasRenderingContext2D, el: ShapeElement) {
 
   if (DESIGN_THEMES.some((t) => t.ornament === el.shapeKind)) {
     drawThemeOrnament(ctx, el);
+  } else if (drawStreetPart(ctx, el)) {
+    // 描画完了（ストリート雑誌装飾パーツ）
+  } else if (drawGuildPart(ctx, el)) {
+    // 描画完了（ギルド募集＆映画加工パーツ）
   } else if (el.shapeKind === 'rect') {
     drawRoundedRectPath(ctx, 0, 0, width, height, el.borderRadius);
     if (el.fillOpacity > 0) {
@@ -1998,6 +2098,53 @@ function drawEffectOverlay(
       ctx.lineTo(rx - len * 0.22, ry + len);
       ctx.stroke();
     }
+  } else if (effect === 'light-leak') {
+    // SS加工定番：レトロフィルム光漏れ（画面端からの暖色オレンジ＆マゼンタ感光）
+    ctx.save();
+    ctx.globalCompositeOperation = 'screen';
+    const leakL = ctx.createLinearGradient(0, 0, width * 0.44, height * 0.28);
+    leakL.addColorStop(0, 'rgba(255, 122, 48, 0.52)');
+    leakL.addColorStop(0.35, 'rgba(251, 146, 60, 0.24)');
+    leakL.addColorStop(0.7, 'rgba(244, 63, 94, 0.1)');
+    leakL.addColorStop(1, 'rgba(244, 63, 94, 0)');
+    ctx.fillStyle = leakL;
+    ctx.fillRect(0, 0, width, height);
+
+    drawSoftBokehOrb(ctx, width * 0.08, height * 0.72, Math.min(width, height) * 0.46, '251, 146, 60', 0.34);
+    drawSoftBokehOrb(ctx, width * 0.94, height * 0.18, Math.min(width, height) * 0.38, '244, 114, 182', 0.24);
+    ctx.restore();
+  } else if (effect === 'lens-flare') {
+    // SS加工定番：逆光レンズフレア＆アナモルフィック光芒・多角形ゴースト
+    ctx.save();
+    ctx.globalCompositeOperation = 'screen';
+    const sx = width * 0.84;
+    const sy = height * 0.16;
+    // 主光源の強い光芒
+    drawSoftBokehOrb(ctx, sx, sy, Math.min(width, height) * 0.42, '255, 248, 220', 0.48);
+    drawSoftBokehOrb(ctx, sx, sy, Math.min(width, height) * 0.14, '255, 255, 255', 0.72);
+    // アナモルフィック水平ブルーフレア筋
+    const streak = ctx.createLinearGradient(0, sy, width, sy);
+    streak.addColorStop(0, 'rgba(56, 189, 248, 0)');
+    streak.addColorStop(0.45, 'rgba(125, 211, 252, 0.16)');
+    streak.addColorStop(0.84, 'rgba(224, 242, 254, 0.55)');
+    streak.addColorStop(1, 'rgba(125, 211, 252, 0.08)');
+    ctx.fillStyle = streak;
+    ctx.fillRect(0, sy - 6, width, 12);
+
+    // 対角線上に並ぶ光学ゴーストリング
+    const ghosts: [number, number, string, number][] = [
+      [0.64, 0.055, '125, 211, 252', 0.26],
+      [0.48, 0.032, '251, 191, 36', 0.24],
+      [0.34, 0.075, '196, 181, 253', 0.18],
+      [0.2, 0.044, '244, 114, 182', 0.22],
+    ];
+    const baseR = Math.min(width, height);
+    for (const [t, ratio, rgb, a] of ghosts) {
+      const gx = width * (1 - t) * 0.1 + sx * t;
+      const gy = height * (1 - t) * 0.88 + sy * t;
+      drawSoftBokehOrb(ctx, gx, gy, baseR * ratio, rgb, a);
+    }
+    ctx.restore();
   }
 
   ctx.restore();
@@ -2132,6 +2279,12 @@ export function hitTestElement(
     if (
       el.type === 'shape' &&
       (el.shapeKind === 'corner-frame' ||
+        el.shapeKind === 'viewfinder-frame' ||
+        el.shapeKind === 'halftone-dots' ||
+        el.shapeKind === 'guild-magic-circle' ||
+        el.shapeKind === 'guild-gold-frame' ||
+        el.shapeKind === 'guild-neon-frame' ||
+        el.shapeKind === 'cinema-bars-overlay' ||
         el.shapeKind === 'gradient-fade' ||
         el.shapeKind === 'magazine-fold' ||
         (el.shapeKind === 'rect' && el.fillOpacity <= 0.02))

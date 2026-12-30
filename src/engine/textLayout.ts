@@ -404,6 +404,7 @@ function buildTexturedGlyphCacheKey(el: TextElement, texture: TextTextureType): 
     el.fontFamily,
     el.fontSize,
     el.fontWeight,
+    el.italic ? 'it' : 'nm',
     el.writingMode,
     el.align,
     el.letterSpacing,
@@ -834,6 +835,7 @@ export function drawTextElement(
   }
 
   const layout = computeLayout(ctx, el);
+  const isHollow = el.fillMode === 'hollow';
   const fillStyle: string | CanvasGradient =
     el.fillMode === 'gradient'
       ? createLinearGradientForBox(
@@ -849,6 +851,13 @@ export function drawTextElement(
         )
       : el.color;
 
+  ctx.save();
+  if (el.italic) {
+    ctx.translate(width / 2, height / 2);
+    ctx.transform(1, 0, -0.18, 1, 0, 0);
+    ctx.translate(-width / 2, -height / 2);
+  }
+
   // 1. 影・発光（ドロップシャドウ／グロー）
   if (el.shadowEnabled) {
     ctx.save();
@@ -858,13 +867,19 @@ export function drawTextElement(
     ctx.shadowBlur = el.shadowBlur;
     ctx.shadowOffsetX = el.shadowOffsetX;
     ctx.shadowOffsetY = el.shadowOffsetY;
-    ctx.fillStyle = el.shadowColor;
-    drawGlyphs(ctx, el, layout, 'fill');
+    if (isHollow) {
+      ctx.strokeStyle = el.shadowColor;
+      ctx.lineWidth = Math.max(3, el.innerStrokeEnabled ? el.innerStrokeWidth : Math.round(el.fontSize * 0.032));
+      drawGlyphs(ctx, el, layout, 'stroke');
+    } else {
+      ctx.fillStyle = el.shadowColor;
+      drawGlyphs(ctx, el, layout, 'fill');
+    }
     ctx.restore();
   }
 
   // 2. 立体3D押し出し（多段厚み）
-  const extrude = Math.max(0, Math.min(14, Math.round(el.extrudeDepth ?? 0)));
+  const extrude = isHollow ? 0 : Math.max(0, Math.min(14, Math.round(el.extrudeDepth ?? 0)));
   if (extrude > 0) {
     ctx.save();
     ctx.fillStyle = el.extrudeColor || '#0f172a';
@@ -874,47 +889,63 @@ export function drawTextElement(
     ctx.restore();
   }
 
-  // 3. 外フチ・内フチ（袋文字）
-  if (el.outerStrokeEnabled && el.outerStrokeWidth > 0) {
+  if (isHollow) {
+    // 中抜きアウトライン文字（内側透過・くっきり線のみ）
     ctx.save();
     ctx.lineJoin = 'round';
     ctx.lineCap = 'round';
-    ctx.strokeStyle = el.outerStrokeColor;
-    ctx.lineWidth =
-      (el.innerStrokeEnabled ? el.innerStrokeWidth : 0) * 2 + el.outerStrokeWidth * 2;
-    drawGlyphs(ctx, el, layout, 'stroke');
-    ctx.restore();
-  }
-
-  if (el.innerStrokeEnabled && el.innerStrokeWidth > 0) {
-    ctx.save();
-    ctx.lineJoin = 'round';
-    ctx.lineCap = 'round';
-    ctx.strokeStyle = el.innerStrokeColor;
-    ctx.lineWidth = el.innerStrokeWidth * 2;
-    drawGlyphs(ctx, el, layout, 'stroke');
-    ctx.restore();
-  }
-
-  // 4. 文字塗り（通常塗り OR 独自プロシージャル質感＋内側ベベル）
-  const texture = el.textTexture ?? 'none';
-  if (texture !== 'none') {
-    const texCanvas = getCachedTexturedGlyphCanvas(
-      el,
-      layout,
-      fillStyle,
-      texture,
-      options?.bypassCache ?? false
+    ctx.strokeStyle = el.innerStrokeEnabled ? el.innerStrokeColor : el.color;
+    ctx.lineWidth = Math.max(
+      2.5,
+      el.innerStrokeEnabled ? el.innerStrokeWidth : Math.round(el.fontSize * 0.032)
     );
-    if (texCanvas) {
-      ctx.drawImage(texCanvas, -16, -16);
-    }
-  } else {
-    ctx.save();
-    ctx.fillStyle = fillStyle;
-    drawGlyphs(ctx, el, layout, 'fill');
+    drawGlyphs(ctx, el, layout, 'stroke');
     ctx.restore();
+  } else {
+    // 3. 外フチ・内フチ（袋文字）
+    if (el.outerStrokeEnabled && el.outerStrokeWidth > 0) {
+      ctx.save();
+      ctx.lineJoin = 'round';
+      ctx.lineCap = 'round';
+      ctx.strokeStyle = el.outerStrokeColor;
+      ctx.lineWidth =
+        (el.innerStrokeEnabled ? el.innerStrokeWidth : 0) * 2 + el.outerStrokeWidth * 2;
+      drawGlyphs(ctx, el, layout, 'stroke');
+      ctx.restore();
+    }
+
+    if (el.innerStrokeEnabled && el.innerStrokeWidth > 0) {
+      ctx.save();
+      ctx.lineJoin = 'round';
+      ctx.lineCap = 'round';
+      ctx.strokeStyle = el.innerStrokeColor;
+      ctx.lineWidth = el.innerStrokeWidth * 2;
+      drawGlyphs(ctx, el, layout, 'stroke');
+      ctx.restore();
+    }
+
+    // 4. 文字塗り（通常塗り OR 独自プロシージャル質感＋内側ベベル）
+    const texture = el.textTexture ?? 'none';
+    if (texture !== 'none') {
+      const texCanvas = getCachedTexturedGlyphCanvas(
+        el,
+        layout,
+        fillStyle,
+        texture,
+        options?.bypassCache ?? false
+      );
+      if (texCanvas) {
+        ctx.drawImage(texCanvas, -16, -16);
+      }
+    } else {
+      ctx.save();
+      ctx.fillStyle = fillStyle;
+      drawGlyphs(ctx, el, layout, 'fill');
+      ctx.restore();
+    }
   }
+
+  ctx.restore();
 
   // 5. 文字まわりの繊細な ＋ キラキラ装飾
   if (el.sparkleAccent) {

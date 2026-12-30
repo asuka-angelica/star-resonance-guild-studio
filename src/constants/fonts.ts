@@ -339,4 +339,20 @@ export const FONT_OPTIONS: FontOption[] = [
     description: '旅のメモに似合う手書き英字',
     defaultWeight: 700,
   },
+  {
+    family: 'Anton',
+    label: 'Anton（極太雑誌ロゴ）',
+    category: 'impact',
+    sample: 'SLAY STREET',
+    description: '左右ぎっちり詰まるストリート雑誌の超極太英字',
+    defaultWeight: 400,
+  },
+  {
+    family: 'Bebas Neue',
+    label: 'Bebas Neue（縦長モード英字）',
+    category: 'impact',
+    sample: 'GIRL CRUSH',
+    description: '洗練された縦長シルエットのファッション誌見出し英字',
+    defaultWeight: 400,
+  },
 ];
