@@ -449,7 +449,20 @@ export function drawThemeOrnament(ctx: Context, el: ShapeElement) {
     path.ellipse(x, y, w, h, angle, 0, Math.PI * 2);
     paint(path);
   };
-  if (el.shapeKind === 'satin-bow') {
+  if (el.shapeKind === 'lookup-lens') {
+    paint(new Path2D('M56 68 L68 56 L98 86 L86 98 Z'));
+    oval(40, 40, 37, 37);
+    ctx.fillStyle = el.strokeColor;
+    oval(40, 40, 23, 23);
+  } else if (el.shapeKind === 'letter-fold') {
+    paint(new Path2D('M3 18 H97 L50 54 Z M3 26 L50 62 L97 26 V82 H3 Z'));
+  } else if (el.shapeKind === 'quote-corner') {
+    paint(new Path2D('M4 4 H96 V20 H20 V96 H4 Z'));
+  } else if (el.shapeKind === 'scale-tick') {
+    paint(new Path2D('M0 0 H96 V6 H0 Z M0 25 H32 V30 H0 Z M0 50 H60 V55 H0 Z M0 75 H32 V80 H0 Z'));
+  } else if (el.shapeKind === 'paired-loops') {
+    paint(new Path2D('M50 40 C-10 -32 -10 132 50 60 C110 132 110 -32 50 40 Z M42 50 C5 95 5 5 42 50 Z M58 50 C95 5 95 95 58 50 Z'));
+  } else if (el.shapeKind === 'satin-bow') {
     paint(new Path2D('M50 40 L76 90 L61 84 L55 96 L50 56 L39 96 L34 84 L18 90 Z'));
     paint(new Path2D('M50 40 Q-5 -15 6 51 Q9 77 50 45 Q96 78 95 48 Q103 -14 50 40Z'));
     oval(50, 42, 12, 14);

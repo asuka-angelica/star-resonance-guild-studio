@@ -647,7 +647,7 @@ export const LeftToolRail: React.FC<LeftToolRailProps> = ({
               <div className="space-y-2.5">
                 <div>
                   <span className="mb-1 block text-xs font-extrabold text-slate-700">
-                    賀詞（縦書きタイトル）
+                    賀詞
                   </span>
                   <div className="mb-1.5 flex flex-wrap gap-1">
                     {['謹賀新年', '賀正', '迎春', 'あけおめ', '新春万福'].map((g) => (

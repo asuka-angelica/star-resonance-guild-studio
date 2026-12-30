@@ -1,3 +1,7 @@
+import { fashionPortraits } from './fashionPortraits';
+import { fashionEditorials } from './fashionEditorials';
+import { newYearGreetings } from './newYearGreetings';
+import { guildInvites } from './guildInvites';
 import { DESIGN_THEMES } from './designThemes';
 import { INFO_CARD_THEME_PRESETS } from './infoCardThemes';
 import {
@@ -3552,6 +3556,10 @@ export const TEMPLATES: TemplateDefinition[] = [
 
   ...magazineTemplates(createBaseText),
   ...fashionCovers(createBaseText).map((t) => ({ ...t, collectionGroup: 'magazine' as const })),
+  ...fashionPortraits(createBaseText),
+  ...fashionEditorials(createBaseText),
+  ...newYearGreetings(createBaseText),
+  ...guildInvites(createBaseText),
   ...buildDesignTemplates(),
   ...[
     ...photoStories(createBaseText),

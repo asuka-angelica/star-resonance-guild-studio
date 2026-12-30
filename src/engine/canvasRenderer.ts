@@ -427,6 +427,9 @@ function drawImageOrPlaceholder(
   h: number,
   isExport: boolean
 ) {
+  // 縦の全身写真を短い人物枠に置いたときだけ上端に寄せる。
+  const topOffset = el.portraitFocus && img?.naturalWidth
+    ? Math.max(0, (w * img.naturalHeight / img.naturalWidth - h) / (0.9 * h)) : 0;
   if (img && img.complete && img.naturalWidth > 0) {
     const intensity = Math.max(0, Math.min(1, (el.filterIntensity ?? 100) / 100));
     const pf = el.photoFilter ?? 'none';
@@ -440,7 +443,7 @@ function drawImageOrPlaceholder(
     if ((el.saturation ?? 100) !== 100) filters.push(`saturate(${el.saturation}%)`);
     if (el.blur > 0) filters.push(`blur(${el.blur}px)`);
     if (filters.length > 0) ctx.filter = filters.join(' ');
-    drawCoverImage(ctx, getThemePhoto(img, pf, intensity), x, y, w, h, el.cropZoom, el.cropX, el.cropY);
+    drawCoverImage(ctx, getThemePhoto(img, pf, intensity), x, y, w, h, el.cropZoom, el.cropX, el.cropY + topOffset);
     ctx.restore();
 
     drawThemeTint(ctx, pf, intensity, x, y, w, h);
@@ -540,7 +543,7 @@ function drawImageOrPlaceholder(
       ctx.globalCompositeOperation = 'screen';
       ctx.globalAlpha = totalBloom;
       ctx.filter = 'blur(14px) brightness(115%)';
-      drawCoverImage(ctx, img, x, y, w, h, el.cropZoom, el.cropX, el.cropY);
+      drawCoverImage(ctx, img, x, y, w, h, el.cropZoom, el.cropX, el.cropY + topOffset);
       ctx.restore();
     }
 
@@ -1535,7 +1538,8 @@ function drawShapeElement(ctx: CanvasRenderingContext2D, el: ShapeElement) {
   const { width, height } = el;
   ctx.save();
 
-  if (DESIGN_THEMES.some((t) => t.ornament === el.shapeKind)) {
+  if (['lookup-lens', 'letter-fold', 'quote-corner', 'scale-tick', 'paired-loops'].includes(el.shapeKind) ||
+      DESIGN_THEMES.some((t) => t.ornament === el.shapeKind)) {
     drawThemeOrnament(ctx, el);
   } else if (el.shapeKind === 'rect') {
     drawRoundedRectPath(ctx, 0, 0, width, height, el.borderRadius);

@@ -221,6 +221,7 @@ export interface TextElement extends BaseElement {
   text: string;
   /** ギルド情報フォームと連動するための任意テンプレート（例: "{{guildName}} メンバー募集"） */
   textTemplate?: string;
+  fitToBox?: boolean;
   fontFamily: string;
   fontSize: number;
   fontWeight: number;
@@ -321,6 +322,7 @@ export interface ImageElement extends BaseElement {
   shadowEnabled: boolean;
   cropX: number;
   cropY: number;
+  portraitFocus?: boolean;
   cropZoom: number;
   brightness: number;
   contrast: number;
@@ -498,6 +500,11 @@ export type ShapeKind =
   | 'joya-bell'
   | 'kohaku-banner'
   | 'satin-bow'
+  | 'lookup-lens'
+  | 'letter-fold'
+  | 'quote-corner'
+  | 'scale-tick'
+  | 'paired-loops'
   | 'wax-seal'
   | 'chrome-star'
   | 'gothic-rose'
