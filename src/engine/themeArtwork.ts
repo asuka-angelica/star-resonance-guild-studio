@@ -449,7 +449,26 @@ export function drawThemeOrnament(ctx: Context, el: ShapeElement) {
     path.ellipse(x, y, w, h, angle, 0, Math.PI * 2);
     paint(path);
   };
-  if (el.shapeKind === 'satin-bow') {
+  if (el.shapeKind === 'hour-hand') {
+    oval(50, 50, 46, 46);
+    ctx.fillStyle = el.strokeColor;
+    paint(new Path2D('M46 14 H54 V48 L77 62 L72 70 L46 54 Z'));
+  } else if (el.shapeKind === 'voice-dots') {
+    paint(new Path2D('M12 65 Q-17 5 51 9 Q103 8 96 48 Q92 79 45 76 L17 94 L23 72 Z'));
+    ctx.fillStyle = el.strokeColor;
+    for (const x of [28, 50, 72]) oval(x, 43, 5, 5);
+  } else if (el.shapeKind === 'step-arrows') {
+    paint(new Path2D('M0 17 H22 L51 50 L22 83 H0 L29 50 Z M45 17 H67 L96 50 L67 83 H45 L74 50Z'));
+  } else if (el.shapeKind === 'fabric-snip') {
+    paint(new Path2D('M5 9 H95 V73 L80 90 L65 73 L50 90 L35 73 L20 90 L5 73Z'));
+    ctx.setLineDash([6, 5]);
+    if (el.strokeWidth) ctx.stroke(new Path2D('M10 28 H90'));
+  } else if (el.shapeKind === 'door-handle') {
+    paint(new Path2D('M34 4 H66 V96 H34 Z'));
+    oval(50, 35, 21, 21);
+    ctx.fillStyle = el.strokeColor;
+    oval(50, 74, 4, 8);
+  } else if (el.shapeKind === 'satin-bow') {
     paint(new Path2D('M50 40 L76 90 L61 84 L55 96 L50 56 L39 96 L34 84 L18 90 Z'));
     paint(new Path2D('M50 40 Q-5 -15 6 51 Q9 77 50 45 Q96 78 95 48 Q103 -14 50 40Z'));
     oval(50, 42, 12, 14);

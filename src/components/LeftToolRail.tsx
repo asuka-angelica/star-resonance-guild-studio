@@ -1008,6 +1008,11 @@ export const LeftToolRail: React.FC<LeftToolRailProps> = ({
                       }).map((theme) => {
                         const iconMap: Record<string, string> = {
                           'satin-bow': '🎀',
+                          'hour-hand': '🕘',
+                          'voice-dots': '💬',
+                          'step-arrows': '➤',
+                          'fabric-snip': '✂',
+                          'door-handle': '🚪',
                           'wax-seal': '🕯',
                           'chrome-star': '✦',
                           'gothic-rose': '🥀',

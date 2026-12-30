@@ -177,7 +177,8 @@ function wrapHorizontalLines(
   ctx: CanvasRenderingContext2D,
   text: string,
   maxWidth: number,
-  letterSpacing: number
+  letterSpacing: number,
+  keepTime = false
 ): string[] {
   const paragraphs = text.split('\n');
   const lines: string[] = [];
@@ -188,7 +189,8 @@ function wrapHorizontalLines(
       lines.push('');
       continue;
     }
-    const chars = Array.from(para);
+    // Keep clock times together when fitting a linked date or activity range.
+    const chars = keepTime ? para.match(/\d{1,2}[:：]\d{2}|./gu) ?? [] : Array.from(para);
     let current = '';
     for (const ch of chars) {
       const candidate = current + ch;
@@ -278,7 +280,7 @@ function computeLayout(ctx: CanvasRenderingContext2D, el: TextElement): Computed
     return { fontStr, innerX, innerY, innerW, innerH, columns, stepY, colStepX, startColX };
   }
 
-  const lines = wrapHorizontalLines(ctx, el.text, innerW, el.letterSpacing);
+  const lines = wrapHorizontalLines(ctx, el.text, innerW, el.letterSpacing, el.fitToBox);
   const lineH = el.fontSize * el.lineHeight;
   const totalTextH = lines.length * lineH;
   const startY = innerY + Math.max(0, (innerH - totalTextH) / 2) + lineH / 2;
@@ -818,6 +820,21 @@ export function drawTextElement(
   options?: { bypassCache?: boolean }
 ) {
   const { width, height } = el;
+
+  // フォーム更新後も見出しや集合場所を指定した領域に収める。
+  if (el.fitToBox && el.writingMode === 'horizontal') {
+    let low = 1;
+    let high = el.fontSize;
+    while (low < high) {
+      const fontSize = Math.ceil((low + high) / 2);
+      const layout = computeLayout(ctx, { ...el, fontSize });
+      const lines = layout.lines ?? [];
+      if (lines.length * fontSize * el.lineHeight <= layout.innerH &&
+          lines.every(line => measureLineWidth(ctx, line, el.letterSpacing) <= layout.innerW)) low = fontSize;
+      else high = fontSize - 1;
+    }
+    el = { ...el, fontSize: low };
+  }
 
   // 背景プレート描画
   if (el.plateEnabled) {

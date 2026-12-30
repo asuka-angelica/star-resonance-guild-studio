@@ -221,6 +221,7 @@ export interface TextElement extends BaseElement {
   text: string;
   /** ギルド情報フォームと連動するための任意テンプレート（例: "{{guildName}} メンバー募集"） */
   textTemplate?: string;
+  fitToBox?: boolean;
   fontFamily: string;
   fontSize: number;
   fontWeight: number;
@@ -406,7 +407,12 @@ export type InfoCardTheme =
   | 'sakura-tea'
   | 'cyber-neon-hud'
   | 'tarot-arcana'
-  | 'aquarium-prism';
+  | 'aquarium-prism'
+  | 'night-hour'
+  | 'voice-pair'
+  | 'step-line'
+  | 'fabric-invite'
+  | 'open-doorway';
 
 export interface InfoRow {
   label: string;
@@ -498,6 +504,11 @@ export type ShapeKind =
   | 'joya-bell'
   | 'kohaku-banner'
   | 'satin-bow'
+  | 'hour-hand'
+  | 'voice-dots'
+  | 'step-arrows'
+  | 'fabric-snip'
+  | 'door-handle'
   | 'wax-seal'
   | 'chrome-star'
   | 'gothic-rose'

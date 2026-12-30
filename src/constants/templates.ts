@@ -1,3 +1,4 @@
+import { composeInvitation } from './invitationLayouts';
 import { DESIGN_THEMES } from './designThemes';
 import { INFO_CARD_THEME_PRESETS } from './infoCardThemes';
 import {
@@ -171,11 +172,14 @@ function buildDesignTemplates(): TemplateDefinition[] {
             uid,
           };
           const mainPhoto = elements[0];
-          const hasPreOrnaments =
+          const invitation = mainPhoto.type === 'image' && composeInvitation(
+            mainPhoto, elements, layoutCtx, info, ss, createBaseText
+          );
+          const hasPreOrnaments = invitation || (
             mainPhoto.type === 'image'
               ? applyThemePhotoLayout(mainPhoto, elements, layoutCtx)
-              : false;
-          if (!free) {
+              : false);
+          if (!invitation && !free) {
             elements.push(createBaseText({
               label: event ? 'イベント名' : 'ギルド名',
               text: title,
