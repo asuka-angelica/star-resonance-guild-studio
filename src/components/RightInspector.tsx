@@ -852,6 +852,9 @@ const ImageInspector: React.FC<{
     (el.bloom ?? 0) !== 0 ||
     (el.vignette ?? 0) !== 0 ||
     (el.grain ?? 0) !== 0 ||
+    (el.halation ?? 0) !== 0 ||
+    (el.splitStrength ?? 0) !== 0 ||
+    Boolean(el.selectiveColor) ||
     (el.photoFilter ?? 'none') !== 'none';
 
   return (
@@ -1061,6 +1064,9 @@ const ImageInspector: React.FC<{
                     bloom: 0,
                     vignette: 0,
                     grain: 0,
+                    halation: 0,
+                    splitStrength: 0,
+                    selectiveColor: undefined,
                     blur: 0,
                   },
                   true
@@ -1163,6 +1169,191 @@ const ImageInspector: React.FC<{
               unit="%"
               onChange={(v) => onChange({ grain: v }, false)}
             />
+            <PropSlider
+              label="ハレーション（フィルム赤にじみ）"
+              value={el.halation ?? 0}
+              min={0}
+              max={100}
+              unit="%"
+              onChange={(v) => onChange({ halation: v }, false)}
+            />
+
+            {/* スプリットトーン（ハイライト色 × シャドウ色 独立補正） */}
+            <div className="space-y-1.5 border-t border-indigo-200/70 pt-2">
+              <div className="flex items-center justify-between">
+                <span className="text-[11px] font-extrabold text-indigo-900">
+                  🎨 スプリットトーン（明暗2色仕上げ）
+                </span>
+                {(el.splitStrength ?? 0) > 0 && (
+                  <button
+                    type="button"
+                    onClick={() => onChange({ splitStrength: 0 }, true)}
+                    className="rounded bg-white px-1.5 py-0.5 text-[10px] font-bold text-slate-600 hover:bg-slate-100"
+                  >
+                    解除
+                  </button>
+                )}
+              </div>
+              <div className="grid grid-cols-3 gap-1">
+                {(
+                  [
+                    { label: '映画シネマ', hi: '#fb923c', sh: '#0ea5e9', s: 65 },
+                    { label: '甘辛ピンク青', hi: '#f472b6', sh: '#38bdf8', s: 60 },
+                    { label: '黄昏金×紫', hi: '#fde047', sh: '#7c3aed', s: 65 },
+                  ] as const
+                ).map((p) => (
+                  <button
+                    key={p.label}
+                    type="button"
+                    onClick={() =>
+                      onChange(
+                        {
+                          splitHighlightColor: p.hi,
+                          splitShadowColor: p.sh,
+                          splitStrength: p.s,
+                        },
+                        true
+                      )
+                    }
+                    className="rounded-md border border-indigo-200 bg-white px-1.5 py-1 text-[10px] font-bold text-slate-700 hover:border-indigo-400"
+                  >
+                    {p.label}
+                  </button>
+                ))}
+              </div>
+              <div className="grid grid-cols-2 gap-1.5">
+                <label className="text-[10px] font-bold text-slate-600">
+                  明るい部分の色
+                  <input
+                    type="color"
+                    value={el.splitHighlightColor || '#fb923c'}
+                    onChange={(e) =>
+                      onChange(
+                        {
+                          splitHighlightColor: e.target.value,
+                          splitStrength: (el.splitStrength ?? 0) || 55,
+                        },
+                        false
+                      )
+                    }
+                    className="mt-0.5 h-7 w-full cursor-pointer rounded border border-slate-300"
+                  />
+                </label>
+                <label className="text-[10px] font-bold text-slate-600">
+                  暗い部分の色
+                  <input
+                    type="color"
+                    value={el.splitShadowColor || '#0ea5e9'}
+                    onChange={(e) =>
+                      onChange(
+                        {
+                          splitShadowColor: e.target.value,
+                          splitStrength: (el.splitStrength ?? 0) || 55,
+                        },
+                        false
+                      )
+                    }
+                    className="mt-0.5 h-7 w-full cursor-pointer rounded border border-slate-300"
+                  />
+                </label>
+              </div>
+              <PropSlider
+                label="スプリットトーンの強さ"
+                value={el.splitStrength ?? 0}
+                min={0}
+                max={100}
+                unit="%"
+                onChange={(v) =>
+                  onChange(
+                    {
+                      splitStrength: v,
+                      splitHighlightColor: el.splitHighlightColor || '#fb923c',
+                      splitShadowColor: el.splitShadowColor || '#0ea5e9',
+                    },
+                    false
+                  )
+                }
+              />
+            </div>
+
+            {/* パートカラー（指定した1色だけ鮮やかに残して他をモノクロ化） */}
+            <div className="space-y-1.5 border-t border-indigo-200/70 pt-2">
+              <div className="flex items-center justify-between">
+                <span className="text-[11px] font-extrabold text-indigo-900">
+                  ✨ パートカラー（1色だけ残す）
+                </span>
+                {el.selectiveColor && (
+                  <button
+                    type="button"
+                    onClick={() => onChange({ selectiveColor: undefined }, true)}
+                    className="rounded bg-white px-1.5 py-0.5 text-[10px] font-bold text-slate-600 hover:bg-slate-100"
+                  >
+                    解除
+                  </button>
+                )}
+              </div>
+              <div className="flex flex-wrap items-center gap-1.5">
+                {(
+                  [
+                    { label: 'ピンク', hex: '#f472b6' },
+                    { label: '赤', hex: '#ef4444' },
+                    { label: '青', hex: '#38bdf8' },
+                    { label: '金', hex: '#facc15' },
+                    { label: '緑', hex: '#34d399' },
+                  ] as const
+                ).map((c) => (
+                  <button
+                    key={c.hex}
+                    type="button"
+                    onClick={() =>
+                      onChange(
+                        {
+                          selectiveColor: c.hex,
+                          selectiveTolerance: el.selectiveTolerance ?? 42,
+                        },
+                        true
+                      )
+                    }
+                    className={`inline-flex items-center gap-1 rounded-full border px-2 py-0.5 text-[10px] font-bold ${
+                      el.selectiveColor === c.hex
+                        ? 'border-indigo-600 bg-indigo-600 text-white'
+                        : 'border-slate-200 bg-white text-slate-700 hover:border-indigo-400'
+                    }`}
+                  >
+                    <span
+                      className="h-2.5 w-2.5 rounded-full border border-slate-300"
+                      style={{ backgroundColor: c.hex }}
+                    />
+                    {c.label}
+                  </button>
+                ))}
+                <input
+                  type="color"
+                  aria-label="パートカラーの残す色を選ぶ"
+                  value={el.selectiveColor || '#f472b6'}
+                  onChange={(e) =>
+                    onChange(
+                      {
+                        selectiveColor: e.target.value,
+                        selectiveTolerance: el.selectiveTolerance ?? 42,
+                      },
+                      false
+                    )
+                  }
+                  className="h-6 w-8 cursor-pointer rounded border border-slate-300"
+                />
+              </div>
+              {el.selectiveColor && (
+                <PropSlider
+                  label="残す色の広さ"
+                  value={el.selectiveTolerance ?? 42}
+                  min={15}
+                  max={80}
+                  unit=""
+                  onChange={(v) => onChange({ selectiveTolerance: v }, false)}
+                />
+              )}
+            </div>
           </div>
         )}
       </div>

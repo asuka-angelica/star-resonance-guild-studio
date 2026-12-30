@@ -345,6 +345,18 @@ export interface ImageElement extends BaseElement {
   vignette?: number;
   /** フィルム粒子・アナログ質感（0〜100%、既定0） */
   grain?: number;
+  /** ハレーション（フィルム特有の赤〜暖色ハイライトにじみ 0〜100%、既定0） */
+  halation?: number;
+  /** スプリットトーン：ハイライト色 */
+  splitHighlightColor?: string;
+  /** スプリットトーン：シャドウ色 */
+  splitShadowColor?: string;
+  /** スプリットトーン強さ（0〜100%、既定0） */
+  splitStrength?: number;
+  /** パートカラー（部分色彩）：残したい色（#hex、未設定で無効） */
+  selectiveColor?: string;
+  /** パートカラー許容幅（15〜80、既定42） */
+  selectiveTolerance?: number;
   caption?: string;
 }
 
@@ -581,6 +593,9 @@ export type ShapeKind =
   | 'guild-neon-frame'
   | 'guild-vc-badge'
   | 'guild-divider-wings'
+  | 'guild-activity-graph'
+  | 'guild-join-steps'
+  | 'guild-vibe-meter'
   | 'cinema-bars-overlay';
 
 export interface ShapeElement extends BaseElement {

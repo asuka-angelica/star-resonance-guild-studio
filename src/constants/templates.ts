@@ -11,6 +11,8 @@ import { occasionTemplates } from './occasionTemplates';
 import { communityTemplates } from './communityTemplates';
 import { magazineTemplates } from './magazineTemplates';
 import { fashionCovers } from './fashionCovers';
+import { recruitTemplates } from './recruitTemplates';
+import { editorialTemplates } from './editorialTemplates';
 import {
   ASPECT_CONFIG,
   AspectRatio,
@@ -3550,6 +3552,8 @@ export const TEMPLATES: TemplateDefinition[] = [
     },
   },
 
+  ...editorialTemplates(createBaseText),
+  ...recruitTemplates(createBaseText),
   ...magazineTemplates(createBaseText),
   ...fashionCovers(createBaseText).map((t) => ({ ...t, collectionGroup: 'magazine' as const })),
   ...buildDesignTemplates(),

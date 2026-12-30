@@ -1051,11 +1051,38 @@ export const LeftToolRail: React.FC<LeftToolRailProps> = ({
 
                 <div className="space-y-2 rounded-xl border border-amber-200/90 bg-amber-50/50 p-2.5">
                   <p className="text-xs font-extrabold text-amber-950">
-                    🛡 ギルメン募集テーマパーツ（10種）
+                    🛡 ギルメン募集テーマパーツ（13種）
                   </p>
                   <div className="grid grid-cols-2 gap-1.5">
                     {(
                       [
+                        {
+                          label: '📊 活動時間グラフ',
+                          shapeKind: 'guild-activity-graph',
+                          w: Math.round(project.width * 0.44),
+                          h: 210,
+                          fill: '#38bdf8',
+                          stroke: '#fde68a',
+                          sw: 2.5,
+                        },
+                        {
+                          label: '👣 体験入団3ステップ',
+                          shapeKind: 'guild-join-steps',
+                          w: Math.round(project.width * 0.62),
+                          h: 164,
+                          fill: '#10b981',
+                          stroke: '#fde68a',
+                          sw: 2.5,
+                        },
+                        {
+                          label: '⚖ 雰囲気バランス',
+                          shapeKind: 'guild-vibe-meter',
+                          w: Math.round(project.width * 0.44),
+                          h: 204,
+                          fill: '#38bdf8',
+                          stroke: '#fde68a',
+                          sw: 2.5,
+                        },
                         {
                           label: '🛡 ギルド紋章',
                           shapeKind: 'guild-crest',

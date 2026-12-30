@@ -12,6 +12,9 @@ export const GUILD_PART_KINDS = new Set<string>([
   'guild-neon-frame',
   'guild-vc-badge',
   'guild-divider-wings',
+  'guild-activity-graph',
+  'guild-join-steps',
+  'guild-vibe-meter',
   'cinema-bars-overlay',
 ]);
 
@@ -484,6 +487,226 @@ export function drawGuildPart(ctx: CanvasRenderingContext2D, el: ShapeElement): 
       }
       ctx.fillStyle = stroke;
       drawStar4(ctx, midX, midY, Math.min(14, height * 0.42));
+      break;
+    }
+
+    case 'guild-activity-graph': {
+      // 24時間活動時間帯タイムライングラフ（コアタイムが一目で分かる！）
+      const pad = Math.max(14, Math.round(Math.min(width, height) * 0.09));
+      ctx.beginPath();
+      ctx.roundRect(0, 0, width, height, Math.max(12, el.borderRadius || 16));
+      ctx.fillStyle = hexToRgba('#0f172a', Math.max(0.76, alpha * 0.9));
+      ctx.fill();
+      ctx.lineWidth = Math.max(2, el.strokeWidth || 2.5);
+      ctx.strokeStyle = hexToRgba(fill, 0.78);
+      ctx.stroke();
+
+      // コアタイムバッジ（先に幅を計算して見出しと絶対に重ならないようにする）
+      const headFs = Math.max(13, Math.min(20, Math.round(height * 0.12)));
+      const badgeText = '★ 21:00〜24:00 活発';
+      const badgeFs = Math.max(11, Math.round(headFs * 0.78));
+      ctx.font = `800 ${badgeFs}px "M PLUS Rounded 1c", sans-serif`;
+      const bw = Math.min(width * 0.42, ctx.measureText(badgeText).width + 20);
+      const bh = Math.max(22, headFs + 8);
+      ctx.beginPath();
+      ctx.roundRect(width - pad - bw, pad + headFs * 0.5 - bh / 2, bw, bh, bh / 2);
+      ctx.fillStyle = fill;
+      ctx.fill();
+      ctx.fillStyle = '#0f172a';
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.fillText(badgeText, width - pad - bw / 2, pad + headFs * 0.5 + 0.5, bw - 8);
+
+      // ヘッダー
+      ctx.fillStyle = '#f8fafc';
+      ctx.font = `800 ${headFs}px "Zen Kaku Gothic New", sans-serif`;
+      ctx.textAlign = 'left';
+      ctx.fillText(
+        '📊 活動時間帯グラフ',
+        pad,
+        pad + headFs * 0.5,
+        Math.max(80, width - pad * 2 - bw - 12)
+      );
+
+      // 24時間バー（0時〜23時）
+      const levels = [
+        0.38, 0.22, 0.12, 0.08, 0.08, 0.1,
+        0.14, 0.18, 0.2, 0.24, 0.28, 0.34,
+        0.42, 0.38, 0.34, 0.36, 0.42, 0.52,
+        0.64, 0.78, 0.92, 1.0, 0.96, 0.84,
+      ];
+      const chartTop = pad + headFs * 1.65;
+      const chartBottom = height - pad - Math.max(16, headFs * 0.95);
+      const chartH = Math.max(28, chartBottom - chartTop);
+      const chartW = width - pad * 2;
+      const gap = Math.max(3, chartW * 0.008);
+      const barW = Math.max(4, (chartW - gap * 23) / 24);
+
+      for (let h = 0; h < 24; h++) {
+        const lv = levels[h];
+        const bx = pad + h * (barW + gap);
+        const bhVal = Math.max(6, chartH * lv);
+        const by = chartBottom - bhVal;
+        const isCore = h >= 20 && h <= 23;
+        if (isCore) {
+          const g = ctx.createLinearGradient(bx, by, bx, chartBottom);
+          g.addColorStop(0, stroke || '#fde68a');
+          g.addColorStop(1, fill);
+          ctx.fillStyle = g;
+        } else {
+          ctx.fillStyle = hexToRgba(fill, 0.34 + lv * 0.3);
+        }
+        ctx.beginPath();
+        ctx.roundRect(bx, by, barW, bhVal, Math.min(4, barW * 0.4));
+        ctx.fill();
+      }
+
+      // 下部軸ラベル
+      ctx.fillStyle = '#cbd5e1';
+      ctx.font = `700 ${Math.max(10, Math.round(headFs * 0.68))}px "Montserrat", sans-serif`;
+      ctx.textBaseline = 'top';
+      for (const [hr, label] of [
+        [0, '0:00'],
+        [6, '6:00'],
+        [12, '12:00'],
+        [18, '18:00'],
+        [23, '24:00'],
+      ] as const) {
+        const tx = hr === 23 ? width - pad : pad + hr * (barW + gap) + barW / 2;
+        ctx.textAlign = hr === 0 ? 'left' : hr === 23 ? 'right' : 'center';
+        ctx.fillText(label, tx, chartBottom + 6);
+      }
+      break;
+    }
+
+    case 'guild-join-steps': {
+      // 体験入団3ステップ安心ガイド（応募ハードルを下げる！）
+      const pad = Math.max(12, Math.round(height * 0.1));
+      ctx.beginPath();
+      ctx.roundRect(0, 0, width, height, Math.max(12, el.borderRadius || 16));
+      ctx.fillStyle = hexToRgba('#0f172a', Math.max(0.8, alpha * 0.92));
+      ctx.fill();
+      ctx.lineWidth = Math.max(2, el.strokeWidth || 2.5);
+      ctx.strokeStyle = hexToRgba(stroke || fill, 0.78);
+      ctx.stroke();
+
+      const steps = [
+        { num: 'STEP 1', title: '気軽に連絡', desc: 'DMやゲーム内申請でOK' },
+        { num: 'STEP 2', title: 'お試し体験', desc: '合わなければ無言脱退OK' },
+        { num: 'STEP 3', title: '正式加入！', desc: '一緒に楽しく遊ぼう♪' },
+      ];
+      const arrowW = Math.max(22, Math.round(width * 0.036));
+      const boxW = (width - pad * 2 - arrowW * 2) / 3;
+      const boxH = height - pad * 2;
+      const titleFs = Math.max(14, Math.min(24, Math.round(boxH * 0.24)));
+      const subFs = Math.max(10, Math.min(16, Math.round(boxH * 0.155)));
+
+      steps.forEach((st, idx) => {
+        const bx = pad + idx * (boxW + arrowW);
+        const isMid = idx === 1;
+        ctx.beginPath();
+        ctx.roundRect(bx, pad, boxW, boxH, 12);
+        ctx.fillStyle = isMid ? hexToRgba(fill, 0.26) : 'rgba(255,255,255,0.07)';
+        ctx.fill();
+        ctx.lineWidth = isMid ? 2.5 : 1.5;
+        ctx.strokeStyle = isMid ? stroke || fill : hexToRgba(fill, 0.5);
+        ctx.stroke();
+
+        // STEP バッジ
+        ctx.fillStyle = isMid ? stroke || '#fde68a' : fill;
+        ctx.font = `900 ${Math.max(10, Math.round(subFs * 0.92))}px "Montserrat", sans-serif`;
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'middle';
+        ctx.fillText(st.num, bx + boxW / 2, pad + boxH * 0.24, boxW - 14);
+
+        // タイトル
+        ctx.fillStyle = '#ffffff';
+        ctx.font = `800 ${titleFs}px "M PLUS Rounded 1c", sans-serif`;
+        ctx.fillText(st.title, bx + boxW / 2, pad + boxH * 0.54, boxW - 14);
+
+        // 補足
+        ctx.fillStyle = '#e2e8f0';
+        ctx.font = `600 ${subFs}px "Zen Kaku Gothic New", sans-serif`;
+        ctx.fillText(st.desc, bx + boxW / 2, pad + boxH * 0.81, boxW - 14);
+
+        // 矢印
+        if (idx < 2) {
+          const ax = bx + boxW + arrowW / 2;
+          const ay = height / 2;
+          ctx.fillStyle = stroke || '#fde68a';
+          ctx.beginPath();
+          ctx.moveTo(ax - 6, ay - 9);
+          ctx.lineTo(ax + 7, ay);
+          ctx.lineTo(ax - 6, ay + 9);
+          ctx.closePath();
+          ctx.fill();
+        }
+      });
+      break;
+    }
+
+    case 'guild-vibe-meter': {
+      // ギルド雰囲気バランスゲージ（ミスマッチ防止！）
+      const pad = Math.max(14, Math.round(Math.min(width, height) * 0.09));
+      ctx.beginPath();
+      ctx.roundRect(0, 0, width, height, Math.max(12, el.borderRadius || 16));
+      ctx.fillStyle = hexToRgba('#0f172a', Math.max(0.78, alpha * 0.9));
+      ctx.fill();
+      ctx.lineWidth = Math.max(2, el.strokeWidth || 2.5);
+      ctx.strokeStyle = hexToRgba(fill, 0.75);
+      ctx.stroke();
+
+      const headFs = Math.max(13, Math.min(20, Math.round(height * 0.125)));
+      ctx.fillStyle = '#f8fafc';
+      ctx.font = `800 ${headFs}px "Zen Kaku Gothic New", sans-serif`;
+      ctx.textAlign = 'left';
+      ctx.textBaseline = 'middle';
+      ctx.fillText('⚖ ギルドの雰囲気バランス', pad, pad + headFs * 0.45, width - pad * 2);
+
+      const rows = [
+        { left: 'まったり', right: '攻略重視', pos: 0.3 },
+        { left: 'チャット中心', right: 'VCワイワイ', pos: 0.45 },
+        { left: '初心者多め', right: '熟練者多め', pos: 0.35 },
+      ];
+      const bodyTop = pad + headFs * 1.45;
+      const rowH = (height - bodyTop - pad) / rows.length;
+      const lblFs = Math.max(11, Math.min(17, Math.round(rowH * 0.38)));
+      const lblW = Math.min(116, width * 0.25);
+      const trackLeft = pad + lblW + 10;
+      const trackRight = width - pad - lblW - 10;
+      const trackW = Math.max(40, trackRight - trackLeft);
+
+      rows.forEach((row, i) => {
+        const cy = bodyTop + (i + 0.5) * rowH;
+        ctx.font = `700 ${lblFs}px "M PLUS Rounded 1c", sans-serif`;
+        ctx.fillStyle = '#e2e8f0';
+        ctx.textAlign = 'right';
+        ctx.textBaseline = 'middle';
+        ctx.fillText(row.left, pad + lblW, cy, lblW);
+        ctx.textAlign = 'left';
+        ctx.fillText(row.right, width - pad - lblW, cy, lblW);
+
+        // バー下地
+        const barH = Math.max(8, Math.round(rowH * 0.2));
+        ctx.beginPath();
+        ctx.roundRect(trackLeft, cy - barH / 2, trackW, barH, barH / 2);
+        ctx.fillStyle = 'rgba(255,255,255,0.16)';
+        ctx.fill();
+
+        // 中央目盛り
+        ctx.fillStyle = 'rgba(255,255,255,0.3)';
+        ctx.fillRect(trackLeft + trackW / 2 - 1, cy - barH, 2, barH * 2);
+
+        // 位置ノブ
+        const kx = trackLeft + trackW * row.pos;
+        ctx.beginPath();
+        ctx.arc(kx, cy, barH * 0.95, 0, Math.PI * 2);
+        ctx.fillStyle = stroke || '#fde68a';
+        ctx.fill();
+        ctx.lineWidth = 2.5;
+        ctx.strokeStyle = fill;
+        ctx.stroke();
+      });
       break;
     }
 

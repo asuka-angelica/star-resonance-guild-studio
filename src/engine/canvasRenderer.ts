@@ -519,7 +519,23 @@ function drawImageOrPlaceholder(
     if ((el.saturation ?? 100) !== 100) filters.push(`saturate(${el.saturation}%)`);
     if (el.blur > 0) filters.push(`blur(${el.blur}px)`);
     if (filters.length > 0) ctx.filter = filters.join(' ');
-    drawCoverImage(ctx, getThemePhoto(img, pf, intensity), x, y, w, h, el.cropZoom, el.cropX, el.cropY);
+    drawCoverImage(
+      ctx,
+      getThemePhoto(img, pf, intensity, {
+        splitHighlightColor: el.splitHighlightColor,
+        splitShadowColor: el.splitShadowColor,
+        splitStrength: el.splitStrength,
+        selectiveColor: el.selectiveColor,
+        selectiveTolerance: el.selectiveTolerance,
+      }),
+      x,
+      y,
+      w,
+      h,
+      el.cropZoom,
+      el.cropX,
+      el.cropY
+    );
     ctx.restore();
 
     drawThemeTint(ctx, pf, intensity, x, y, w, h);
@@ -619,6 +635,17 @@ function drawImageOrPlaceholder(
       ctx.globalCompositeOperation = 'screen';
       ctx.globalAlpha = totalBloom;
       ctx.filter = 'blur(14px) brightness(115%)';
+      drawCoverImage(ctx, img, x, y, w, h, el.cropZoom, el.cropX, el.cropY);
+      ctx.restore();
+    }
+
+    // ハレーション（35mmフィルム特有の赤〜暖色ハイライト輪郭にじみ）
+    const halation = Math.max(0, Math.min(100, el.halation ?? 0));
+    if (halation > 1) {
+      ctx.save();
+      ctx.globalCompositeOperation = 'screen';
+      ctx.globalAlpha = (halation / 100) * 0.42;
+      ctx.filter = 'blur(12px) contrast(165%) brightness(92%) sepia(100%) saturate(420%) hue-rotate(-36deg)';
       drawCoverImage(ctx, img, x, y, w, h, el.cropZoom, el.cropX, el.cropY);
       ctx.restore();
     }
