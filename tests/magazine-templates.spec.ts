@@ -19,7 +19,7 @@ const MAGAZINE_IDS = [
 
 test('ファッション雑誌風テンプレートに個人素材がなく、全要素がキャンバス内に収まる', () => {
   const mags = TEMPLATES.filter((t) => t.collectionGroup === 'magazine');
-  expect(mags).toHaveLength(22);
+  expect(mags).toHaveLength(23);
 
   for (const [id, ratio, photoCount] of MAGAZINE_IDS) {
     const tpl = TEMPLATES.find((t) => t.id === id);
@@ -51,7 +51,7 @@ test('ホームの「📖 雑誌風」タブで5案を絞り込み、雑誌バ�
   await page.goto(process.env.TEST_TARGET_URL!, { waitUntil: 'domcontentloaded' });
 
   await page.getByRole('button', { name: '📖 雑誌風' }).click();
-  await expect(page.getByText('22件表示')).toBeVisible();
+  await expect(page.getByText('23件表示')).toBeVisible();
   await expect(page.getByRole('heading', { name: 'モード誌表紙・ハイファッション' })).toBeVisible();
   await expect(page.getByRole('heading', { name: 'アートモード・ストリート表紙『SLAY』（3枚）' })).toBeVisible();
   await expect(page.getByRole('heading', { name: '原宿Y2Kポップストリート表紙『ZAP!』（3枚）' })).toBeVisible();

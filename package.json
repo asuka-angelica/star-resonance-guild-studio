@@ -1,7 +1,7 @@
 {
   "name": "star-resonance-guild-studio",
   "private": true,
-  "version": "1.16.0",
+  "version": "1.17.0",
   "description": "レゾぱれ（#レゾぱれ）｜スタレゾ向け非公式SS加工・ギルド募集・SS集会・年賀状カードメーカー",
   "type": "module",
   "scripts": {

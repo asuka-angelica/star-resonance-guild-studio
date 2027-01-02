@@ -2,6 +2,7 @@ import { expect, test } from '@playwright/test';
 import { TEMPLATES } from '../src/constants/templates';
 
 const RECRUIT_IDS = [
+  ['recruit-mint-berry-duo-45', '4:5'],
   ['recruit-mint-trio-45', '4:5'],
   ['recruit-spread-editorial-169', '16:9'],
   ['recruit-sweet-rose-trio-45', '4:5'],
@@ -45,6 +46,7 @@ test('メンバー募集タブから高応募率テンプレを開き、活動�
   await page.goto(process.env.TEST_TARGET_URL!, { waitUntil: 'domcontentloaded' });
 
   await page.getByRole('button', { name: 'メンバー募集', exact: true }).click();
+  await expect(page.getByRole('heading', { name: '🍓 ミント＆ストロベリー・2枚スナップ雑誌表紙（4:5）' })).toBeVisible();
   await expect(page.getByRole('heading', { name: '🎀 爽やかミント＆3枚スナップ・雑誌風ギルド募集（4:5）' })).toBeVisible();
   await expect(page.getByRole('heading', { name: '📖 巻頭カラー見開き・3枚ギルド特集マガジン（16:9）' })).toBeVisible();
   await expect(page.getByRole('heading', { name: '🌹 大人可愛いシャンパンローズ・3枚雑誌表紙（4:5）' })).toBeVisible();
