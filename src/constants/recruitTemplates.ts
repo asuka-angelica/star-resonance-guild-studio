@@ -1,3 +1,4 @@
+import { invitationLines, invitations, type InvitationStyle } from './coinInvitation';
 import {
   ASPECT_CONFIG,
   BadgeElement,
@@ -108,6 +109,55 @@ export function recruitTemplates(
     });
 
   return [
+    ...(Object.keys(invitations) as InvitationStyle[]).map((style): TemplateDefinition => {
+      const design = invitations[style];
+      return {
+        id: 'recruit-' + style + '-invitation',
+        name: design.name,
+        category: 'recruit',
+        aspectRatio: design.ratio,
+        description: design.description,
+        accentGradient: design.gradient,
+        tags: ['ギルド募集', '集合写真', '体験', design.ratio],
+        buildProject: (info: GuildInfo = DEFAULT_GUILD_INFO) => {
+          const now = Date.now();
+          const color = design.paper;
+          const lines = invitationLines({ ...info, trial: '募集中' }, style);
+          return {
+            id: 'proj_' + Math.random().toString(36).slice(2, 9),
+            name: info.guildName + ' ' + design.name,
+            purpose: 'guild',
+            aspectRatio: design.ratio,
+            width: design.width, height: design.height,
+            guildInfo: { ...info }, createdAt: now, updatedAt: now,
+            background: {
+              type: 'solid', color, gradientFrom: color, gradientTo: color, gradientAngle: 0,
+              imageZoom: 1, imageOffsetX: 0, imageOffsetY: 0, imageBlur: 0, imageBrightness: 100,
+              overlayType: 'none', overlayColor: color, overlayOpacity: 0,
+            },
+            elements: [
+              ...design.photos.map(({ x, y, width, height, cropX, cropY, cropZoom }, i) =>
+                photo(design.photos.length === 1 ? '横長の集合写真' : i === 0 ? '集合写真・左側' : '同じ集合写真・右側',
+                  [x, y, width, height], {
+                    frameStyle: 'none', borderRadius: 0, borderWidth: 0, shadowEnabled: false,
+                    cropX, cropY, cropZoom,
+                  })),
+              shape(design.name + 'の装飾', [0, 0, design.width, design.height], design.frame, { locked: true }),
+              ...lines.map(({ label, text, cx, cy, width, size, color, font, tracking, token, vertical, rotation }) => {
+                const h = vertical ? Array.from(text).length * (size + tracking) - tracking + 12
+                  : Math.ceil(size * 1.05) + 12;
+                return txt(label, text, [cx - width / 2, cy - h / 2, width, h], {
+                  ...(token ? { textTemplate: token } : {}),
+                  fontSize: size, fontFamily: font, color, letterSpacing: tracking,
+                  lineHeight: 1.05, align: 'center', fitSingleLine: !vertical,
+                  rotation, writingMode: vertical ? 'vertical' : 'horizontal',
+                });
+              }),
+            ],
+          };
+        },
+      };
+    }),
     /* 1. 応募率UP！体験入団＆活動グラフ募集（4:5・スマホX最大面積） */
     {
       id: 'recruit-conversion-45',

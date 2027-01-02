@@ -90,6 +90,7 @@ function renderTemplateText(
     .replaceAll('{{vcPolicy}}', info.vcPolicy)
     .replaceAll('{{quota}}', info.quota)
     .replaceAll('{{contact}}', info.contact)
+    .replaceAll('{{message}}', () => info.message)
     .replaceAll('{{eventTitle}}', ss.eventTitle)
     .replaceAll('{{eventDate}}', ss.eventDate)
     .replaceAll('{{schedule}}', ss.schedule)
