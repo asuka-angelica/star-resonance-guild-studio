@@ -50,7 +50,7 @@ export function invitationLines(copy: InvitationCopy, style: InvitationStyle) {
       line('ギルド名', copy.guildName, 315, 102, 598, 136, white, serif, -4, '{{guildName}}'),
       line('募集見出し', 'ギルドメンバー募集中', 831, 64, 464, 37, white, sans, 2),
       line('ギルドID', 'ID ' + copy.guildId, 877, 141, 331, 69, pink, 'Georgia', 1, 'ID {{guildId}}'),
-      line('誘い文句・前', '次の一枚は、', 327, 589, 674, 99, white, serif, -3, undefined, -7),
+      line('誘い文句・前', '次の一枚は、', 327, 589, 634, 99, white, serif, -3, undefined, -7),
       line('誘い文句・後', '君も一緒に。', 708, 695, 726, 119, pink, serif, -4, undefined, -7),
       line('体験案内', copy.trial, 148, 772, 228, 50, '#51122f', sans, 1, undefined, -7),
       line('キャッチコピー', copy.message, 326, 1190, 618, 42, white, sans, 0, '{{message}}'),
