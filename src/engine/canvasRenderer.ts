@@ -269,6 +269,65 @@ function drawImageElement(
     return;
   }
 
+  // 斜め雑誌パノラマ帯フレーム（上下2色アクセントライン＋白枠＋写真は水平キープ！）
+  if (el.frameStyle === 'slant-magazine') {
+    const slope = Math.round(Math.min(44, height * 0.062));
+    const accent = Math.max(5, el.borderWidth || 7);
+    const whitePad = Math.max(8, Math.round(accent * 1.45));
+    const outerTopL = slope;
+    const outerTopR = 0;
+    const outerBotR = height - slope;
+    const outerBotL = height;
+
+    // 1) 白い斜め台紙＋ドロップシャドウ
+    ctx.beginPath();
+    ctx.moveTo(0, outerTopL);
+    ctx.lineTo(width, outerTopR);
+    ctx.lineTo(width, outerBotR);
+    ctx.lineTo(0, outerBotL);
+    ctx.closePath();
+    ctx.fillStyle = '#ffffff';
+    ctx.fill();
+
+    ctx.shadowColor = 'transparent';
+    ctx.shadowBlur = 0;
+
+    // 2) 上端ミント＆下端コーラルピンクの2色雑誌アクセント帯
+    ctx.beginPath();
+    ctx.moveTo(0, outerTopL);
+    ctx.lineTo(width, outerTopR);
+    ctx.lineTo(width, outerTopR + accent);
+    ctx.lineTo(0, outerTopL + accent);
+    ctx.closePath();
+    ctx.fillStyle = el.borderColor || '#16b5a8';
+    ctx.fill();
+
+    ctx.beginPath();
+    ctx.moveTo(0, outerBotL - accent);
+    ctx.lineTo(width, outerBotR - accent);
+    ctx.lineTo(width, outerBotR);
+    ctx.lineTo(0, outerBotL);
+    ctx.closePath();
+    ctx.fillStyle = '#ff5c93';
+    ctx.fill();
+
+    // 3) 内側の斜めクリップに写真を水平のまま美しく描画
+    const inset = accent + whitePad;
+    ctx.save();
+    ctx.beginPath();
+    ctx.moveTo(0, outerTopL + inset);
+    ctx.lineTo(width, outerTopR + inset);
+    ctx.lineTo(width, outerBotR - inset);
+    ctx.lineTo(0, outerBotL - inset);
+    ctx.closePath();
+    ctx.clip();
+    drawImageOrPlaceholder(ctx, img, el, 0, inset * 0.5, width, height - inset, isExport);
+    ctx.restore();
+
+    ctx.restore();
+    return;
+  }
+
   // フィルムコマ風フレーム（35mm映画ストリップ）
   if (el.frameStyle === 'film') {
     const isWide = width >= height;
@@ -1615,6 +1674,23 @@ export function drawBadgeElement(ctx: CanvasRenderingContext2D, el: BadgeElement
   const lines = (el.text || '').split('\n');
   if (lines.length <= 1) {
     ctx.fillText(el.text || '', width / 2, textCenterY, textMaxW);
+  } else if (
+    shape === 'starburst' &&
+    lines.length === 3 &&
+    /^[0-9０-９+%+〜~]+$/.test(lines[1].trim())
+  ) {
+    // 雑誌の「ギザギザ推しシール」3行（上小ラベル／中央特大数字／下小単位）
+    const topSize = Math.max(11, Math.round(el.fontSize * 0.52));
+    const midSize = Math.max(24, Math.round(el.fontSize * 1.85));
+    const botSize = Math.max(12, Math.round(el.fontSize * 0.56));
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.font = `900 ${topSize}px "${el.fontFamily}", "Zen Maru Gothic", sans-serif`;
+    ctx.fillText(lines[0], width / 2, textCenterY - midSize * 0.66, textMaxW);
+    ctx.font = `900 ${midSize}px "Montserrat", "${el.fontFamily}", sans-serif`;
+    ctx.fillText(lines[1], width / 2, textCenterY + 2, textMaxW);
+    ctx.font = `900 ${botSize}px "${el.fontFamily}", "Zen Maru Gothic", sans-serif`;
+    ctx.fillText(lines[2], width / 2, textCenterY + midSize * 0.66, textMaxW);
   } else {
     // 複数行の進行表・年賀メッセージは枠の高さに合わせて縮小
     const fit = el.textTemplate === '{{schedule}}' || el.textTemplate === '{{nyMessage}}';

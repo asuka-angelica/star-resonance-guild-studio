@@ -16,6 +16,7 @@ export const GUILD_PART_KINDS = new Set<string>([
   'guild-join-steps',
   'guild-vibe-meter',
   'cinema-bars-overlay',
+  'pastel-confetti',
 ]);
 
 function drawStar4(ctx: CanvasRenderingContext2D, cx: number, cy: number, r: number) {
@@ -716,6 +717,63 @@ export function drawGuildPart(ctx: CanvasRenderingContext2D, el: ShapeElement): 
       ctx.fillStyle = hexToRgba(fill || '#05070d', alpha);
       ctx.fillRect(0, 0, width, barH);
       ctx.fillRect(0, height - barH, width, barH);
+      break;
+    }
+
+    case 'pastel-confetti': {
+      // 明るいパステルスタジオ光彩＋カラフル紙吹雪（雑誌表紙向け）
+      const g1 = ctx.createRadialGradient(width * 0.5, height * 0.52, 10, width * 0.5, height * 0.52, width * 0.54);
+      g1.addColorStop(0, hexToRgba('#ffffff', 0.92 * alpha));
+      g1.addColorStop(1, 'rgba(255,255,255,0)');
+      ctx.fillStyle = g1;
+      ctx.fillRect(0, 0, width, height);
+
+      const g2 = ctx.createRadialGradient(width * 0.88, height * 0.35, 10, width * 0.88, height * 0.35, width * 0.38);
+      g2.addColorStop(0, hexToRgba('#ffc0da', 0.52 * alpha));
+      g2.addColorStop(1, 'rgba(255,192,218,0)');
+      ctx.fillStyle = g2;
+      ctx.fillRect(0, 0, width, height);
+
+      const bars: [number, number, number, number, number, string][] = [
+        [0.072, 0.34, 22, 9, -0.42, '#ff74a4'],
+        [0.915, 0.37, 24, 10, 0.48, '#22c4b6'],
+      ];
+      for (const [rx, ry, bw, bh, rot, color] of bars) {
+        ctx.save();
+        ctx.translate(width * rx, height * ry);
+        ctx.rotate(rot);
+        ctx.fillStyle = color;
+        ctx.beginPath();
+        ctx.roundRect(-bw / 2, -bh / 2, bw, bh, 4);
+        ctx.fill();
+        ctx.restore();
+      }
+      const dots: [number, number, number, string][] = [
+        [0.12, 0.78, 8, '#ffd15c'],
+        [0.88, 0.84, 9, '#ff84b0'],
+        [0.21, 0.27, 6.5, '#46d8ca'],
+        [0.79, 0.29, 7, '#ffd15c'],
+      ];
+      for (const [rx, ry, r, color] of dots) {
+        ctx.fillStyle = color;
+        ctx.beginPath();
+        ctx.arc(width * rx, height * ry, r, 0, Math.PI * 2);
+        ctx.fill();
+      }
+      const diamonds: [number, number, number, string][] = [
+        [0.078, 0.62, 9, '#ff9cc0'],
+        [0.912, 0.65, 9, '#5ce0d4'],
+      ];
+      for (const [rx, ry, r, color] of diamonds) {
+        ctx.fillStyle = color;
+        ctx.beginPath();
+        ctx.moveTo(width * rx, height * ry - r);
+        ctx.lineTo(width * rx + r, height * ry);
+        ctx.lineTo(width * rx, height * ry + r);
+        ctx.lineTo(width * rx - r, height * ry);
+        ctx.closePath();
+        ctx.fill();
+      }
       break;
     }
   }

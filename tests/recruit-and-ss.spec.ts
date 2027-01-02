@@ -2,6 +2,7 @@ import { expect, test } from '@playwright/test';
 import { TEMPLATES } from '../src/constants/templates';
 
 const RECRUIT_IDS = [
+  ['recruit-mint-pop-magazine', '4:5'],
   ['recruit-conversion-45', '4:5'],
   ['recruit-checklist-169', '16:9'],
   ['recruit-beginner-welcome', '16:9'],
@@ -41,6 +42,7 @@ test('メンバー募集タブから高応募率テンプレを開き、活動�
   await page.goto(process.env.TEST_TARGET_URL!, { waitUntil: 'domcontentloaded' });
 
   await page.getByRole('button', { name: 'メンバー募集', exact: true }).click();
+  await expect(page.getByRole('heading', { name: '🎀 爽やかミント＆斜め帯・雑誌風ギルド募集（4:5）' })).toBeVisible();
   await expect(page.getByRole('heading', { name: '🎯 応募率UP！体験入団＆活動グラフ募集（4:5）' })).toBeVisible();
   await expect(page.getByRole('heading', { name: '✅ こんな人におすすめ！チェックリスト型募集（16:9）' })).toBeVisible();
   await expect(page.getByRole('heading', { name: '🌱 初心者・復帰者あんしんウェルカム募集（16:9）' })).toBeVisible();

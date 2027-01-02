@@ -284,7 +284,8 @@ export type ImageFrameStyle =
   | 'cathedral'
   | 'leaf-window'
   | 'taped-photo'
-  | 'cinema-bars';
+  | 'cinema-bars'
+  | 'slant-magazine';
 
 export type PhotoFilterPreset =
   | 'none'
@@ -596,7 +597,8 @@ export type ShapeKind =
   | 'guild-activity-graph'
   | 'guild-join-steps'
   | 'guild-vibe-meter'
-  | 'cinema-bars-overlay';
+  | 'cinema-bars-overlay'
+  | 'pastel-confetti';
 
 export interface ShapeElement extends BaseElement {
   type: 'shape';

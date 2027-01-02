@@ -969,9 +969,9 @@ const ImageInspector: React.FC<{
         )}
       </div>
 
-      {/* 写真のフレーム・切り抜き（15種コンパクトグリッド） */}
+      {/* 写真のフレーム・切り抜き（16種コンパクトグリッド） */}
       <div className="space-y-2 border-t border-slate-200 pt-3">
-        <p className="text-xs font-extrabold text-slate-800">写真のフレーム・切り抜き形（15種）</p>
+        <p className="text-xs font-extrabold text-slate-800">写真のフレーム・切り抜き形（16種）</p>
         <div className="grid grid-cols-3 gap-1">
           {(
             [
@@ -980,6 +980,7 @@ const ImageInspector: React.FC<{
               { id: 'rpg', label: 'RPG枠' },
               { id: 'polaroid', label: 'ポラロイド' },
               { id: 'taped-photo', label: 'マステ留め' },
+              { id: 'slant-magazine', label: '斜め雑誌帯' },
               { id: 'cinema-bars', label: '映画黒帯' },
               { id: 'diagonal', label: '斜め' },
               { id: 'circle', label: '丸型' },

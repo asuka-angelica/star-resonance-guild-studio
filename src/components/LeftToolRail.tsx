@@ -1558,6 +1558,32 @@ export const LeftToolRail: React.FC<LeftToolRailProps> = ({
                     addElement({
                       id: `shp_${Math.random().toString(36).slice(2, 9)}`,
                       type: 'shape',
+                      label: 'パステル紙吹雪＆光彩',
+                      x: 0,
+                      y: 0,
+                      width: project.width,
+                      height: Math.round(project.height * 0.34),
+                      rotation: 0,
+                      opacity: 1,
+                      visible: true,
+                      locked: false,
+                      shapeKind: 'pastel-confetti',
+                      fillColor: '#ff74a4',
+                      fillOpacity: 1,
+                      strokeColor: '#22c4b6',
+                      strokeWidth: 0,
+                      borderRadius: 0,
+                    })
+                  }
+                  className="rounded-lg border border-slate-300 bg-white px-2.5 py-2 text-xs font-bold text-slate-700 hover:bg-slate-50"
+                >
+                  🎊 パステル紙吹雪
+                </button>
+                <button
+                  onClick={() =>
+                    addElement({
+                      id: `shp_${Math.random().toString(36).slice(2, 9)}`,
+                      type: 'shape',
                       label: '映画シネスコ黒帯',
                       x: 0,
                       y: 0,
