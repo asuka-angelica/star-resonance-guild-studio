@@ -820,6 +820,22 @@ export function drawTextElement(
 ) {
   const { width, height } = el;
 
+  // Keep the original size editable when a linked field grows or shrinks.
+  if (el.fitSingleLine && el.writingMode === 'horizontal') {
+    const text = el.text.replace(/[\r\n]+/g, ' ');
+    const available = width - 2 * (el.plateEnabled ? el.platePaddingX : 8);
+    const letterSpacing = Math.min(el.letterSpacing, available / Math.max(1, Array.from(text).length) / 3);
+    let low = 1;
+    let high = el.fontSize;
+    while (low < high) {
+      const size = Math.ceil((low + high) / 2);
+      ctx.font = `${el.fontWeight} ${size}px "${el.fontFamily}", "Noto Sans JP", sans-serif`;
+      if (measureLineWidth(ctx, text, letterSpacing) <= available) low = size;
+      else high = size - 1;
+    }
+    el = { ...el, text, letterSpacing, fontSize: low };
+  }
+
   // 背景プレート描画
   if (el.plateEnabled) {
     ctx.save();

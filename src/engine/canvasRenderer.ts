@@ -1,3 +1,4 @@
+import { drawInvitationFrame, invitations } from '../constants/coinInvitation';
 import { DESIGN_THEMES } from '../constants/designThemes';
 import { THEME_FILTERS } from '../constants/themeFilters';
 import { buildThemeFrame, drawThemeCard, drawThemeOrnament, drawWindowBar } from './themeArtwork';
@@ -1738,6 +1739,19 @@ function drawShapeElement(ctx: CanvasRenderingContext2D, el: ShapeElement) {
     drawThemeOrnament(ctx, el);
   } else if (drawStreetPart(ctx, el)) {
     // 描画完了（ストリート雑誌装飾パーツ）
+  } else if (
+    el.shapeKind === 'guild-coin-frame' ||
+    el.shapeKind === 'guild-cover-frame' ||
+    el.shapeKind === 'guild-seat-frame'
+  ) {
+    const style =
+      el.shapeKind === 'guild-coin-frame'
+        ? 'coin'
+        : el.shapeKind === 'guild-cover-frame'
+          ? 'cover'
+          : 'seat';
+    ctx.scale(width / invitations[style].width, height / invitations[style].height);
+    drawInvitationFrame(ctx, style);
   } else if (drawGuildPart(ctx, el)) {
     // 描画完了（ギルド募集＆映画加工パーツ）
   } else if (el.shapeKind === 'rect') {
@@ -2384,6 +2398,9 @@ export function hitTestElement(
       (el.shapeKind === 'corner-frame' ||
         el.shapeKind === 'viewfinder-frame' ||
         el.shapeKind === 'halftone-dots' ||
+        el.shapeKind === 'guild-coin-frame' ||
+        el.shapeKind === 'guild-cover-frame' ||
+        el.shapeKind === 'guild-seat-frame' ||
         el.shapeKind === 'guild-magic-circle' ||
         el.shapeKind === 'guild-gold-frame' ||
         el.shapeKind === 'guild-neon-frame' ||

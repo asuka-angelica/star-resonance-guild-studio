@@ -223,6 +223,7 @@ export interface TextElement extends BaseElement {
   text: string;
   /** ギルド情報フォームと連動するための任意テンプレート（例: "{{guildName}} メンバー募集"） */
   textTemplate?: string;
+  fitSingleLine?: boolean;
   fontFamily: string;
   fontSize: number;
   fontWeight: number;
@@ -584,6 +585,9 @@ export type ShapeKind =
   | 'doodle-arrow'
   | 'paint-splatter'
   | 'viewfinder-frame'
+  | 'guild-coin-frame'
+  | 'guild-cover-frame'
+  | 'guild-seat-frame'
   | 'guild-crest'
   | 'guild-magic-circle'
   | 'guild-sword-emblem'
