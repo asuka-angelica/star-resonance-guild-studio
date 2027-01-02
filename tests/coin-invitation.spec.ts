@@ -39,3 +39,31 @@ for (const style of ['coin', 'cover', 'seat']) {
     expect(errors).toEqual([]);
   });
 }
+
+test('写真2枚は独立した等倍枠と手描きスタンプを使う', () => {
+  const project = TEMPLATES.find(t => t.id === 'recruit-cover-duo')!.buildProject();
+  const photos = project.elements.filter(e => e.type === 'image');
+  expect(photos).toHaveLength(2);
+  for (const [i, photo] of photos.entries()) {
+    expect(photo).toMatchObject({ rotation: 0, cropZoom: 1, cropX: 0, cropY: 0, assetId: '' });
+    expect(photo.width / photo.height).toBeCloseTo(16 / 9);
+    expect(hitTestElement(project.elements, 520, i ? 930 : 320)?.id).toBe(photo.id);
+  }
+  const heart = hitTestElement(project.elements, 883, 536)!;
+  expect(heart).toMatchObject({ shapeKind: 'cover-heart', locked: false });
+  heart.x -= 300;
+  expect(hitTestElement(project.elements, 583, 536)?.id).toBe(heart.id);
+  expect(hitTestElement(project.elements, 883, 536)?.id).toBe(photos[0].id);
+});
+
+test('スマホで写真2枚版を開いてハートを選択できる', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto(process.env.TEST_TARGET_URL!, { waitUntil: 'domcontentloaded' });
+  await page.getByRole('button', { name: 'メンバー募集', exact: true }).click();
+  await page.getByRole('heading', { name: '次の一枚は、君も一緒に。（写真2枚）', exact: true }).click();
+  const canvas = page.locator('canvas').first();
+  await expect(canvas).toHaveAttribute('height', '1350');
+  const rect = (await canvas.boundingBox())!;
+  await page.mouse.click(rect.x + 883 * rect.width / 1080, rect.y + 536 * rect.height / 1350);
+  await expect(page.locator('[title*="削除"]:visible').first()).toBeVisible();
+});
