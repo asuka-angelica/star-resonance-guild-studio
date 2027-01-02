@@ -1,4 +1,4 @@
-import { invitationLines, invitations, type InvitationStyle } from './coinInvitation';
+import { coverStamps, invitationLines, invitations, type InvitationStyle } from './coinInvitation';
 import {
   ASPECT_CONFIG,
   BadgeElement,
@@ -1614,9 +1614,9 @@ export function recruitTemplates(
       },
     },
 
-    ...(Object.keys(invitations) as InvitationStyle[]).map((style): TemplateDefinition => {
+    ...(Object.keys(invitations) as InvitationStyle[]).flatMap((style): TemplateDefinition[] => {
       const design = invitations[style];
-      return {
+      const original: TemplateDefinition = {
         id: 'recruit-' + style + '-invitation',
         name: design.name,
         category: 'recruit',
@@ -1662,6 +1662,48 @@ export function recruitTemplates(
           };
         },
       };
+      if (style !== 'cover') return [original];
+      const duo: TemplateDefinition = {
+        ...original,
+        id: 'recruit-cover-duo',
+        name: design.name + '（写真2枚）',
+        description: '上段・下段に横長SSを1枚ずつ。ハートやテープは移動・削除できます。',
+        tags: [...original.tags, '写真2枚', 'スタンプ'],
+        buildProject(info = DEFAULT_GUILD_INFO) {
+          const project = original.buildProject(info);
+          const photos = ['上段の写真', '下段の写真'].map((label, index) =>
+            photo(label, [0, index * 607.5, 1080, 607.5], {
+              frameStyle: 'none', borderRadius: 0, borderWidth: 0, shadowEnabled: false,
+            }));
+          const stamps = coverStamps.map(({ label, kind, bounds, color }) =>
+            shape(label, [...bounds], kind, {
+              fillColor: color, strokeWidth: 0, borderRadius: 0,
+            }));
+          const lines = project.elements.filter(e => e.type === 'text');
+          for (const line of lines) {
+            switch (line.label) {
+              case 'ギルド名': Object.assign(line, { x: 3, width: 510, y: 4, fontSize: 112 }); break;
+              case 'ギルドID': Object.assign(line, { x: 758, width: 306 }); break;
+              case '誘い文句・前': line.y = 516; break;
+              case '誘い文句・後': line.y = 578; line.fontSize = 104; break;
+              case '体験案内': break;
+              case '募集見出し': break;
+              default: line.y += 23;
+            }
+          }
+          project.name += '（写真2枚）';
+          project.elements = [
+            ...photos,
+            shape('写真の陰影', [0, 0, 1080, 1350], 'cover-shade', { locked: true, opacity: 0.68 }),
+            ...stamps.filter(s => s.shapeKind !== 'cover-heart' && s.shapeKind !== 'cover-spark'),
+            ...lines,
+            // Keep the small stickers selectable even over a headline.
+            ...stamps.filter(s => s.shapeKind === 'cover-heart' || s.shapeKind === 'cover-spark'),
+          ];
+          return project;
+        },
+      };
+      return [duo, original];
     }),
 
     /* 1. 応募率UP！体験入団＆活動グラフ募集（4:5・スマホX最大面積） */

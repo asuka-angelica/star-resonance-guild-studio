@@ -207,24 +207,63 @@ export function drawInvitationFrame(c: CanvasRenderingContext2D, style: Invitati
     }
     return;
   }
+  drawCoverShade(c);
+  for (const part of coverStamps) {
+    const [x, y, w, h] = part.bounds;
+    c.save();
+    c.translate(x, y);
+    drawCoverStamp(c, part.kind, w, h, part.color);
+    c.restore();
+  }
+}
+
+export function drawCoverShade(c: CanvasRenderingContext2D, duo = false) {
   // A soft shadow joins both halves. Keep the eye lines clear.
   const shade = c.createLinearGradient(0, 0, 0, 1350);
   for (const [y, alpha] of [[0, .91], [131, .56], [250, .02], [439, 0], [575, .66], [663, 1],
-    [682, 1], [760, .68], [872, 0], [1020, 0], [1164, .88], [1350, 1]]) {
+    [682, 1], [760, duo ? .32 : .68], [872, 0], [duo ? 1080 : 1020, 0], [duo ? 1215 : 1164, .88], [1350, 1]]) {
     shade.addColorStop(y / 1350, 'rgba(43, 8, 30, ' + alpha + ')');
   }
   c.fillStyle = shade;
   c.fillRect(0, 0, 1080, 1350);
-  c.fillStyle = '#ffe897';
-  c.fill(new Path2D('M17 746 L284 714 L268 798 L37 831 Z'));
-  c.lineCap = 'round';
   c.strokeStyle = '#ff96b9';
-  c.lineWidth = 6;
-  c.stroke(new Path2D('M697 187 Q831 179 1018 191 M47 690 Q219 646 495 623'));
   c.lineWidth = 3;
-  c.stroke(new Path2D('M79 699 Q262 650 464 640 M45 1140 H1034 M659 1172 V1297'));
-  c.strokeStyle = '#ffe897';
-  c.lineWidth = 5;
-  c.stroke(new Path2D('M887 581 C807 560 827 494 876 532 C900 463 969 507 887 581 Z M784 556 l-36 -21 M792 525 l-17 -41 M937 572 l45 -24'));
-  c.fill(new Path2D('M335 727 Q339 761 365 762 Q338 766 335 801 Q331 766 305 762 Q331 759 335 727'));
+  c.lineCap = 'round';
+  c.stroke(new Path2D(duo ? 'M45 1176 H1034 M659 1190 V1318' : 'M45 1140 H1034 M659 1172 V1297'));
+}
+
+export const coverStamps = [
+  { kind: 'cover-tape', label: '案内テープ', bounds: [17,714,267,117], color: '#ffe897',
+    path: 'M17 746 L284 714 L268 798 L37 831 Z', weight: 0 },
+  { kind: 'cover-underline', label: 'IDの下線', bounds: [693,178,330,18], color: '#ff96b9',
+    path: 'M697 187 Q831 179 1018 191', weight: 6 },
+  { kind: 'cover-swoosh', label: '手描き二重線', bounds: [42,618,458,86], color: '#ff96b9',
+    path: 'M47 690 Q219 646 495 623', weight: 6 },
+  { kind: 'cover-heart', label: '手描きハート', bounds: [743,479,244,108], color: '#ffe897',
+    path: 'M887 581 C807 560 827 494 876 532 C900 463 969 507 887 581 Z M784 556 l-36 -21 M792 525 l-17 -41 M937 572 l45 -24', weight: 5 },
+  { kind: 'cover-spark', label: 'きらめき', bounds: [305,727,60,74], color: '#ffe897',
+    path: 'M335 727 Q339 761 365 762 Q338 766 335 801 Q331 766 305 762 Q331 759 335 727', weight: 0 },
+] as const;
+
+export function drawCoverStamp(c: CanvasRenderingContext2D, kind: string, w: number, h: number, color: string) {
+  const part = coverStamps.find(p => p.kind === kind);
+  if (!part) return false;
+  const [x, y, width, height] = part.bounds;
+  c.save();
+  c.scale(w / width, h / height);
+  c.translate(-x, -y);
+  c.fillStyle = c.strokeStyle = color;
+  c.lineCap = 'round';
+  if (part.weight) {
+    c.lineWidth = part.weight;
+    c.stroke(new Path2D(part.path));
+    if (kind === 'cover-swoosh') {
+      c.lineWidth = 3;
+      c.stroke(new Path2D('M79 699 Q262 650 464 640'));
+    }
+  } else {
+    c.fill(new Path2D(part.path));
+  }
+  c.restore();
+  return true;
 }

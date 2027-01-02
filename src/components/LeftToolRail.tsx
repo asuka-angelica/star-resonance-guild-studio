@@ -1,3 +1,4 @@
+import { coverStamps } from '../constants/coinInvitation';
 import { DESIGN_THEMES, createThemeOrnament } from '../constants/designThemes';
 import React, { useRef, useState } from 'react';
 import {
@@ -1261,6 +1262,10 @@ export const LeftToolRail: React.FC<LeftToolRailProps> = ({
                           sw: 0,
                           opacity: 0.36,
                         },
+                        ...coverStamps.map(({ label, kind, bounds, color }) => ({
+                          label, shapeKind: kind, w: bounds[2], h: bounds[3],
+                          fill: color, stroke: color, sw: 0,
+                        })),
                         {
                           label: '💖 メタリックハート',
                           shapeKind: 'chrome-heart',
